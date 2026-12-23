@@ -35,6 +35,39 @@ def _script(ch):
     return ch
 
 
+def _split_elements(w):
+    """'na2so4' -> 'Na2SO4' if the letters can be read as element symbols, else None."""
+    if not w:
+        return ""
+    if not w[0].isalpha():
+        rest = _split_elements(w[1:])
+        return None if rest is None else w[0] + rest
+    for n in (2, 1):
+        sym = w[:n].capitalize()
+        if len(w[:n]) == n and w[:n].isalpha() and sym in L.ELEMENTS:
+            rest = _split_elements(w[n:])
+            if rest is not None:
+                return sym + rest
+    return None
+
+
+def _typed_reaction(s):
+    """h2so4 + 2naoh -> na2so4 + 2h2o, typed with no capitals: a whole line of formulae gets its capitals back."""
+    if not re.search(r"->|→|=>", s) or re.search(r"[A-Z\u0900-\u097f]", s):
+        return s
+    words = re.findall(r"[a-z0-9()]*[a-z][a-z0-9()]*", s)
+    fixed = {}
+    for w in words:
+        m = re.fullmatch(r"(\d*)([a-z][a-z0-9()]*)", w)
+        body = _split_elements(m.group(2)) if m else None
+        if body is None:
+            return s
+        fixed[w] = m.group(1) + body
+    if len(words) < 2:
+        return s
+    return re.sub(r"[a-z0-9()]*[a-z][a-z0-9()]*", lambda m: fixed.get(m.group(), m.group()), s)
+
+
 def canon(s: str) -> str:
     """One spelling for every sign: superscripts become ^2, subscripts _2, Devanagari digits 0-9, odd dashes one dash."""
     s = unicodedata.normalize("NFC", s).translate(DEV_DIGITS)
@@ -52,6 +85,7 @@ def canon(s: str) -> str:
     s = re.sub(r"[\u00a0\u2000-\u200a\u202f]", " ", s).replace("\u200b", "")
     for a, b in SAME.items():
         s = s.replace(a, b)
+    s = _typed_reaction(s)
     return re.sub(r"(?<![A-Za-z0-9])[a-z0-9()]{2,12}(?![A-Za-z0-9])",
                   lambda m: L.TYPED_FORMULAE.get(m.group(), m.group()), s)
 
@@ -93,6 +127,8 @@ def _chem_ok(m, ctx, arrow):
         return plain in L.SIMPLE_MOLECULES or ctx
     if len(plain) == 2:
         s, a, b = m.string, m.start(), m.end()
+        if plain in WORDLIKE and re.match(r" [a-z]{2,}", s[b:]) and not m.group("coef"):
+            return False      # "He went ...", "In the ...": English
         hindi_side = lambda x: not x.strip() or "\u0900" <= x.strip()[-1 if x is s[:a] else 0] <= "\u097f" or not x.strip()[-1 if x is s[:a] else 0].isalpha()
         alone = hindi_side(s[:a]) and hindi_side(s[b:]) and bool(re.search(r"[\u0900-\u097f]", s))
         return ctx and (plain not in WORDLIKE or arrow or bool(m.group("coef")) or bool(m.group("charge")) or alone)
@@ -187,6 +223,9 @@ EN_ORD = {"st", "nd", "rd", "th"}
 ORD_STEM = {1: "पहल", 2: "दूसर", 3: "तीसर", 4: "चौथ", 6: "छठ"}
 
 
+TYPED_GREEK = {"pi": "π", "theta": "θ", "alpha": "α", "beta": "β"}
+
+
 class _Step:
     def __init__(self, text, style):
         self.col = 1 if style == "shuddh" else 0
@@ -201,6 +240,8 @@ class _Step:
             elif t.k == "op" and t.s in CLOSERS and stack:
                 self.pairs[stack.pop()] = i
         self.bars = 0
+        self.elec = any(t.s.lower() in ("ohm", "ohms", "volt", "volts", "amp", "ampere", "ω", "ओम", "वोल्ट", "एम्पियर", "प्रतिरोध", "धारा")
+                        for t in self.t)
         self.coord = 0
         self.factorial = False
 
@@ -314,6 +355,29 @@ class _Step:
                 self.say(" ".join(L.LETTERS[c] for c in nxt.s.lower()))
                 j += 1
             return j
+        # सत्र 2025-26
+        if a is not None and len(t.s) == 4 and 1900 <= a <= 2099 and t1 and t1.s in "-–" and t2 and t2.k == "num" and tight(t1, t2) \
+                and len(t2.s) == 2 and int(t2.s) == (a + 1) % 100:
+            self.say(N.year(a) + " " + N.cardinal(int(t2.s)))
+            return i + 3
+        # 3-2 से जीता: a score
+        if a is not None and t1 and t1.s in "-–" and t2 and t2.k == "num" and tight(t1, t2) and t2.s.isdigit() and a < 100 and not self.in_run(i):
+            w3, w4, before = self.at(i + 3), self.at(i + 4), self.at(i - 1)
+            won = w3 and w3.s == "से" and w4 and w4.k == "dev" and w4.s.startswith(("जीत", "हार", "आगे", "पीछे", "बराबरी", "पराजित", "हरा"))
+            if won or (before and before.s in ("स्कोर", "स्कोरलाइन")) or (w3 and w3.s in ("की", "से") and w4 and w4.s in ("बढ़त", "जीत", "हार")):
+                self.say(N.cardinal(a) + " " + N.cardinal(int(t2.s)))
+                return i + 3
+        # स्कोर 187/4: runs for wickets
+        if a is not None and self.op(i + 1, "/") and t2 and t2.k == "num" and tight(t1, t2) and t2.s.isdigit() and int(t2.s) <= 10 < a \
+                and self.near(i, ("स्कोर", "रन", "विकेट", "ओवर", "पारी"), 6):
+            self.say(N.cardinal(a) + " पर " + N.cardinal(int(t2.s)))
+            return i + 3
+        # रोल नंबर 230145: a label, not a quantity
+        if a is not None and t.s.isdigit() and len(t.s) >= 5 and any(
+                x and x.s.lower() in ("नंबर", "नम्बर", "क्रमांक", "कोड", "पिन", "पिनकोड", "ओटीपी", "otp", "मोबाइल", "फ़ोन", "फोन", "आधार", "pin")
+                for x in (self.at(i - 1), self.at(i - 2))):
+            self.say(N.digits(t.s))
+            return i + 1
         # 98765 43210
         if a is not None and len(t.s) == 5 and t1 and t1.k == "num" and len(t1.s) == 5 and t1.sp and t1.s.isdigit():
             self.say(N.digits(t.s + t1.s))
@@ -389,7 +453,20 @@ class _Step:
         if t.k == "lat" and t.s in L.UNITS:
             one, many, _ = L.UNITS[t.s]
             return one, many, j + 1
+        prev = self.at(j - 1)
+        if t.k == "lat" and t.s in ("v", "a", "w") and self.elec and prev and prev.k == "num" and not t.sp:
+            return L.UNITS[t.s.upper()][0], None, j + 1      # 12v/2a = 6 ohm
         return None
+
+    def unit_line(self, j):
+        """Is another unit, surely a unit, written elsewhere in this line? Then "220 V" and "1 N" are units too."""
+        for k, x in enumerate(self.t):
+            if k != j and x.k == "lat" and len(x.s) > 1 and x.s in L.UNITS and self.at(k - 1) and self.t[k - 1].k == "num":
+                return True
+            if k != j and x.k == "lat" and x.s in "NJWVA" and len(x.s) == 1 and x.sp and self.at(k - 1) and self.t[k - 1].k == "num" \
+                    and (self.at(k + 1) is None or self.t[k + 1].k != "lat"):
+                return True
+        return False
 
     def unit_power(self, j, name):
         """m^2, m2 -> वर्ग मीटर."""
@@ -407,12 +484,13 @@ class _Step:
         got = self.unit_atom(j)
         if not got:
             return None
-        if t.k == "lat" and len(t.s) == 1 and t.s in L.LONE_UNITS:
+        if t.k == "lat" and len(t.s) == 1 and (t.s in L.LONE_UNITS or t.s in "vaw") and not (self.elec and t.s in "VAvaw"):
             nx = self.at(j + 1)
             slash_unit = self.op(j + 1, "/") and self.unit_atom(j + 2)
             if not t.sp and not slash_unit and nx and ((nx.k == "op" and nx.s in "+-−=^×*") or nx.k in ("lat", "num", "grk")):
                 return None
-            if t.s.isupper() and nx and nx.k == "op" and nx.s in "=+−×" and not slash_unit:
+            if t.s.isupper() and nx and nx.k == "op" and nx.s in "=+−×" and not slash_unit \
+                    and not (t.sp and t.s in "NJWVA" and self.unit_line(j)):
                 return None
         name, many, j = got
         if many and not one:
@@ -496,6 +574,13 @@ class _Step:
                 self.close_say[self.pairs[i + 1]] = ","
                 return i + 2
             return i + 1
+        if s.lower() in ("degree", "degrees", "deg") and a and a.k == "num":
+            cel = b and b.k == "lat" and b.s.lower() in ("c", "f", "celsius", "centigrade", "fahrenheit")
+            self.say("डिग्री" + ("" if not cel else " फ़ारेनहाइट" if b.s.lower().startswith("f") else " सेल्सियस"))
+            return i + (2 if cel else 1)
+        if s in TYPED_GREEK and (self.math_side(i) or (b and b.k == "lat" and len(b.s) == 1)):
+            self.say(L.GREEK[TYPED_GREEK[s]][0])
+            return i + 1
         if s in ("C", "F", "c") and a and a.k == "dev" and a.s == "डिग्री":
             self.say("फ़ारेनहाइट" if s == "F" else "सेल्सियस")
             return i + 1
@@ -507,7 +592,8 @@ class _Step:
             self.say(self.letters(s))
             return i + 1
         if s in L.BARE_UNITS or (s in L.UNITS and len(s) > 1 and self.op(i + 1, "/") and self.unit_atom(i + 2)):
-            plain_side = lambda x: x is None or x.k == "dev" or (x.k == "op" and x.s in "(),.।:;/")
+            plain_side = lambda x: x is None or x.k == "dev" or (x.k == "op" and x.s in "(),.।:;/") \
+                or (x.k == "lat" and len(x.s) >= 4 and x.s not in L.UNITS)
             if plain_side(a) and plain_side(b):
                 got = self.unit(i, True)
                 if got:
@@ -589,6 +675,8 @@ class _Step:
             self.coord += 1
             self.close_say[close] = "coord"
         elif mathy and (has_op or (a and self.ends_operand(a)) or (after and self.starts_operand(after))):
+            if a and has_op and not self.t[i].sp and (a.k == "num" or (a.k == "lat" and len(a.s) == 1 and a.s not in "fghFGP")):
+                self.say(self.w("times"))      # 2(l + b): teachers say the "into"
             self.say(",", glue=True)
             self.say(self.w("open"))
             self.close_say[close] = self.w("close") + ","
@@ -762,6 +850,9 @@ class _Step:
                 i = self.latin(i)
             elif t.k == "grk":
                 got = self.unit(i, False) if t.s == "Ω" and self.at(i - 1) and self.t[i - 1].k == "num" else None
+                nx = self.at(i + 1)
+                if t.s == "Δ" and nx and nx.k == "lat" and len(nx.s) == 3 and nx.s.isupper() and not nx.sp:
+                    got = ("त्रिभुज",)
                 self.say(got[0] if got else L.GREEK.get(t.s, (t.s,))[0])
                 i += 1
             elif t.k == "dev":

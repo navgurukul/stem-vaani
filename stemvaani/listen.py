@@ -82,7 +82,8 @@ def _add(token, *words):
 _add("+", "प्लस", "धन", "जोड़", "जमा", "plus", "+")
 _add("-", "माइनस", "ऋण", "रिण", "रिन", "घटा", "घटाव", "minus", "-", "−", "–")
 _add("*", "गुणा", "गुना", "गुणे", "गुने", "इंटू", "इनटू", "टाइम्स", "into", "times", "multiply", "×", "*", "·")
-_add("/", "भाग", "भागा", "बटा", "बटे", "बट्टा", "अपॉन", "अपोन", "बाई", "upon", "by", "over", "÷", "/", "डिवाइड", "डिवाइडेड")
+_add("/", "भाग", "भागा", "बटा", "बटे", "बट्टा", "अपॉन", "अपोन", "upon", "over", "÷", "/", "डिवाइड", "डिवाइडेड")
+_add("by", "बाई", "by")      # "तीन बाई चार" is 3/4, but "बारह बाई दस फुट" is 12 × 10
 _add("=", "बराबर", "इक्वल", "इक्वल्स", "ईक्वल", "equals", "equal", "=")
 _add("^ 2", "स्क्वेयर", "स्क्वायर", "स्कवेयर", "स्क्वैर", "square", "squared", "²")
 _add("^ 3", "क्यूब", "क्युब", "cube", "cubed", "³")
@@ -257,6 +258,8 @@ def meaning(text):
             merged.append(toks[k])
             k += 1
     toks = merged
+    LENGTHS = {"ft", "m", "cm", "mm", "km", "inch", "in", "yard"}
+    toks = [("*" if k + 2 < len(toks) and toks[k + 2] in LENGTHS else "/") if t == "by" else t for k, t in enumerate(toks)]
     # pass 4: units: "वर्ग मीटर" and "मीटर स्क्वेयर" are m2; a slash between units is "per"
     res, k = [], 0
     pre = []
@@ -325,8 +328,17 @@ def _number(items, i):
                 break
             whole = total + (cur or 0)
             total, cur, after, shift = 0, None, "", 0
-            out.append(("n", f"{_fmt(whole)}.{frac}"))
+            if j < len(items) and items[j][0] == "hi" and TIMES.get(items[j][1], 0) >= 1000:      # एक दशमलव पाँच लाख
+                out.append(("n", _fmt(float(f"{_fmt(whole)}.{frac}") * TIMES[items[j][1]])))
+                j += 1
+            else:
+                out.append(("n", f"{_fmt(whole)}.{frac}"))
             i = j
+            continue
+        if it[0] == "num" and "." in it[1] and i + 1 < len(items) and items[i + 1][0] == "hi" and TIMES.get(items[i + 1][1], 0) >= 1000:
+            flush()
+            out.append(("n", _fmt(float(it[1]) * TIMES[items[i + 1][1]])))      # 1.5 लाख
+            i += 2
             continue
         if it[0] == "num":
             flush()

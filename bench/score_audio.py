@@ -10,6 +10,7 @@ heard) is the same list of maths tokens. Kinds of text the voice was given:
   raw      the written line as it is: what a stock voice does today
   numonly  digits turned into Hindi number words, every sign left alone: what our teams do by hand today
   ours     stem-vaani's reading (rules only, runs on a phone)
+  ours_first  what stem-vaani said on a blind set BEFORE that set was used to fix it (blind sets only)
   llm7b    an open 7B LLM asked to rewrite the line for a Hindi voice (needs a GPU server)
   llm1b    an open 1.5B LLM, the size that could just about run on a phone
   ref      the hand-written reference reading itself: the CEILING of this test, since voice and recogniser both slip
@@ -26,9 +27,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from stemvaani import meaning, compare  # noqa: E402
 
-KINDS = ["raw", "numonly", "llm1b", "llm7b", "ours", "ref"]
+KINDS = ["raw", "numonly", "llm1b", "llm7b", "ours_first", "ours", "ref"]
 NAMES = {"raw": "written line as is", "numonly": "numbers written out by hand", "llm1b": "1.5B LLM rewrite",
-         "llm7b": "7B LLM rewrite", "ours": "stem-vaani (rules)", "ref": "reference reading (ceiling)"}
+         "llm7b": "7B LLM rewrite", "ours": "stem-vaani (rules)", "ours_first": "stem-vaani before it saw the set", "ref": "reference reading (ceiling)"}
 
 
 def wilson(ok, n):
@@ -43,7 +44,7 @@ def wilson(ok, n):
 
 def load(folder):
     items = {}
-    for name in ("items", "heldout"):
+    for name in ("items", "heldout", "heldout2"):
         for r in csv.DictReader(open(HERE / f"{name}.tsv"), delimiter="\t", quoting=csv.QUOTE_NONE):
             items[r["id"]] = dict(set=name, cat=r["cat"], line=r["kind"], written=r["written"], gold=meaning(r["spoken"]))
     runs = {}
@@ -80,7 +81,7 @@ def text_level(items, folder):
         base = items.get(it["id"])
         if base is None:
             continue
-        for kind in ("ours", "llm7b", "llm1b"):
+        for kind in ("ours", "ours_first", "llm7b", "llm1b"):
             if it.get(kind) is None:
                 continue
             err, n = compare(base["gold"], meaning(it[kind]))
@@ -91,7 +92,7 @@ def text_level(items, folder):
 
 
 def table(tally, voice, groups, kinds):
-    head = f"| text given to the voice | " + " | ".join(g.replace("set:items", "tuned set").replace("set:heldout", "blind set") for g in groups) + " |"
+    head = f"| text given to the voice | " + " | ".join(g.replace("set:items", "tuned set").replace("set:heldout2", "blind set 2").replace("set:heldout", "blind set 1") for g in groups) + " |"
     out = [head, "|---|" + "---:|" * len(groups)]
     for kind in kinds:
         cells = []
@@ -122,7 +123,7 @@ def main():
         print("Each cell: lines whose maths the recogniser heard back whole (token error rate, number of lines).\n")
         for voice in voices:
             print(f"### Voice: {voice}\n")
-            print(table(tally, voice, ["all", "set:items", "set:heldout"], KINDS), "\n")
+            print(table(tally, voice, ["all", "set:items", "set:heldout", "set:heldout2"], KINDS), "\n")
         v = a.voice if a.voice in voices else voices[0]
         cats = sorted({g for _, _, g in tally if g.startswith("cat:")})
         print(f"### By kind of content, voice {v}, all lines\n")
@@ -138,15 +139,15 @@ def main():
     tl = text_level(items, a.folder)
     if tl:
         print("\n## Before any voice: is the rewritten TEXT right?\n")
-        print("| rewrite | all | tuned set | blind set |\n|---|---:|---:|---:|")
-        for kind in ("llm1b", "llm7b", "ours"):
+        print("| rewrite | all | tuned set | blind set 1 | blind set 2 |\n|---|---:|---:|---:|---:|")
+        for kind in ("llm1b", "llm7b", "ours_first", "ours"):
             cells = []
-            for g in ("all", "set:items", "set:heldout"):
+            for g in ("all", "set:items", "set:heldout", "set:heldout2"):
                 n, ok, err, tot = tl.get((kind, g), [0, 0, 0, 0])
                 cells.append(f"{100 * ok / n:.1f}% ({100 * err / max(tot, 1):.1f}% tok)" if n else "–")
             print(f"| {NAMES[kind]} | " + " | ".join(cells) + " |")
             summary["text"].update({f"{kind}|{g}": dict(zip(("n", "ok", "err", "tok"), tl.get((kind, g), [0, 0, 0, 0])))
-                                    for g in ("all", "set:items", "set:heldout")})
+                                    for g in ("all", "set:items", "set:heldout", "set:heldout2")})
     t = Path(a.folder) / "times.json"
     if t.exists():
         summary["times"] = json.load(open(t))

@@ -48,6 +48,8 @@ UNITS = {
     "kPa": ("किलोपास्कल", None, "kpa"), "K": ("केल्विन", None, "kelvin"), "mol": ("मोल", None, "mol"),
     "cal": ("कैलोरी", None, "cal"), "kcal": ("किलोकैलोरी", None, "kcal"), "C": ("कूलॉम", None, "coulomb"),
     "M": ("मोलर", None, "molar"), "atm": ("एटमॉस्फ़ियर", None, "atm"), "eV": ("इलेक्ट्रॉन वोल्ट", None, "ev"),
+    "rs": ("रुपया", "रुपये", "rs"), "Rs": ("रुपया", "रुपये", "rs"), "RS": ("रुपया", "रुपये", "rs"),
+    "ohm": ("ओम", None, "ohm"), "ohms": ("ओम", None, "ohm"),
     "dB": ("डेसिबल", None, "db"), "ha": ("हेक्टेयर", None, "ha"), "ft": ("फ़ुट", None, "ft"),
     "inch": ("इंच", None, "inch"), "kmph": ("किलोमीटर प्रति घंटा", None, "km per h"),
     "GB": ("जी बी", None, "g b"), "MB": ("एम बी", None, "m b"), "KB": ("के बी", None, "k b"),

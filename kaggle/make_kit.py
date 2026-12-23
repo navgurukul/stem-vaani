@@ -24,13 +24,16 @@ def main():
     ap.add_argument("--name", default="stem-vaani-bench")
     a = ap.parse_args()
     items = []
-    for name in ("items.tsv", "heldout.tsv"):
+    first = json.loads((ROOT / "bench/first_run_readings.json").read_text())      # what the tool said before a blind set was used
+    for name in ("items.tsv", "heldout.tsv", "heldout2.tsv"):
         p = ROOT / "bench" / name
         if not p.exists():
             print("missing", p); continue
         for r in csv.DictReader(open(p), delimiter="\t", quoting=csv.QUOTE_NONE):
             items.append(dict(id=r["id"], set=name.split(".")[0], cat=r["cat"], kind_of_line=r["kind"], raw=r["written"],
                               numonly=numbers_only(r["written"]), ours=normalize(r["written"]), ref=r["spoken"]))
+            if r["id"] in first:
+                items[-1]["ours_first"] = first[r["id"]]
     rnd = random.Random(7)
     pool = [it for it in items if it["raw"] != it["ours"] and it["kind_of_line"] != "noisy"]
     for it in rnd.sample(pool, min(60, len(pool))):

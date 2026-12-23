@@ -101,9 +101,9 @@ for tag, name in LLMS:
 
 # ---------------------------------------------------------------------------------------------------- 2 speak
 VOICES = {  # voice -> the kinds of text it reads
-    "pratham": ["raw", "numonly", "ours", "ref", "llm7b", "llm1b"],
-    "priyamvada": ["raw", "ours", "ref"],
-    "mms": ["raw", "numonly", "ours", "ref"],
+    "pratham": ["raw", "numonly", "ours", "ours_first", "ref", "llm7b", "llm1b"],
+    "priyamvada": ["raw", "ours", "ours_first", "ref"],
+    "mms": ["raw", "numonly", "ours", "ours_first", "ref"],
 }
 if SMOKE:
     VOICES = {"pratham": ["raw", "numonly", "ours", "ref"]}
