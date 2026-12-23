@@ -84,8 +84,10 @@ _add("-", "माइनस", "ऋण", "रिण", "रिन", "घटा", "�
 _add("*", "गुणा", "गुना", "गुणे", "गुने", "इंटू", "इनटू", "टाइम्स", "into", "times", "multiply", "×", "*", "·")
 _add("/", "भाग", "भागा", "बटा", "बटे", "बट्टा", "अपॉन", "अपोन", "बाई", "upon", "by", "over", "÷", "/", "डिवाइड", "डिवाइडेड")
 _add("=", "बराबर", "इक्वल", "इक्वल्स", "ईक्वल", "equals", "equal", "=")
-_add("^ 2", "स्क्वेयर", "स्क्वायर", "स्कवेयर", "स्क्वैर", "वर्ग", "square", "squared", "²")
-_add("^ 3", "क्यूब", "क्युब", "घन", "cube", "cubed", "³")
+_add("^ 2", "स्क्वेयर", "स्क्वायर", "स्कवेयर", "स्क्वैर", "square", "squared", "²")
+_add("^ 3", "क्यूब", "क्युब", "cube", "cubed", "³")
+_add("pre2", "वर्ग")      # "वर्ग मीटर": the square belongs to the unit that FOLLOWS
+_add("pre3", "घन")
 _add("^", "घात", "पावर", "पॉवर", "power", "^")
 _add("sqrt", "रूट", "वर्गमूल", "मूल", "root", "√")
 _add("cbrt", "घनमूल", "∛")
@@ -98,6 +100,8 @@ _add(">", "ग्रेटर", ">")
 _add("->", "गिव्स", "→", "एरो")
 _add("!", "फ़ैक्टोरियल", "फैक्टोरियल", "factorial")
 _add("mod", "मॉड", "mod")
+_add("sahi", "सही")
+_add("bajkar", "बजकर")
 _add("inf", "अनंत", "इनफिनिटी", "∞")
 _add("rs", "रुपये", "रुपया", "रुपए", "रूपये", "रूपए", "रुपय", "rupees", "rupee", "₹", "rs")
 _add("paise", "पैसे", "पैसा")
@@ -237,8 +241,35 @@ def meaning(text):
             toks.append(it[1])
         elif it[0] == "n":
             toks.append(it[1])
+    # pass 3b: "दो सही एक बटा दो" is 2.5 and "दस बजकर तीस मिनट" is 10.5, as ढाई and साढ़े दस are
+    k, merged = 0, []
+    num = lambda x: re.fullmatch(r"\d+(?:\.\d+)?", x or "") is not None
+    while k < len(toks):
+        if k + 4 < len(toks) and num(toks[k]) and toks[k + 1] == "sahi" and num(toks[k + 2]) and toks[k + 3] == "/" and num(toks[k + 4]) and float(toks[k + 4]):
+            merged.append(_fmt(float(toks[k]) + float(toks[k + 2]) / float(toks[k + 4])))
+            k += 5
+        elif k + 3 < len(toks) and num(toks[k]) and toks[k + 1] == "bajkar" and num(toks[k + 2]) and toks[k + 3] == "min":
+            merged.append(_fmt(float(toks[k]) + float(toks[k + 2]) / 60))
+            k += 4
+        elif toks[k] in ("sahi", "bajkar"):
+            k += 1
+        else:
+            merged.append(toks[k])
+            k += 1
+    toks = merged
     # pass 4: units: "वर्ग मीटर" and "मीटर स्क्वेयर" are m2; a slash between units is "per"
     res, k = [], 0
+    pre = []
+    for j, t in enumerate(toks):
+        if t in ("pre2", "pre3") and j + 1 < len(toks) and toks[j + 1] in UNIT_TOKENS:
+            pre.append("\x03" + t[-1])
+        elif t in ("pre2", "pre3"):
+            pre += ["^", t[-1]]
+        elif pre and pre[-1].startswith("\x03"):
+            pre[-1] = t + pre[-1][1]
+        else:
+            pre.append(t)
+    toks = pre
     while k < len(toks):
         t = toks[k]
         if t == "^" and k + 2 < len(toks) and toks[k + 1] in ("2", "3") and toks[k + 2] in UNIT_TOKENS:
@@ -247,7 +278,7 @@ def meaning(text):
         elif t in UNIT_TOKENS and k + 2 < len(toks) and toks[k + 1] == "^" and toks[k + 2] in ("2", "3"):
             res.append(t + toks[k + 2])
             k += 3
-        elif t == "/" and res and re.sub(r"\d$", "", res[-1]) in UNIT_TOKENS and k + 1 < len(toks) and toks[k + 1] in UNIT_TOKENS | {"^"}:
+        elif t == "/" and res and re.sub(r"\d$", "", res[-1]) in UNIT_TOKENS and k + 1 < len(toks) and re.sub(r"\d$", "", toks[k + 1]) in UNIT_TOKENS | {"^"}:
             res.append("per")
             k += 1
         else:

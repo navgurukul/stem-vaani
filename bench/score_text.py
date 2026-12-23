@@ -28,12 +28,13 @@ def main():
     ap.add_argument("--style", default="classroom")
     ap.add_argument("--show", action="store_true")
     ap.add_argument("--pairs", action="store_true")
+    ap.add_argument("--set", default="items", help="items (the set the rules were tuned on) or heldout (written blind)")
     a = ap.parse_args()
     if a.pairs:
         rows = [dict(id=f"pair-{k}", cat=r["repo"], kind="wild", written=r["caption"], spoken=r["say"])
                 for k, r in enumerate(csv.DictReader(open(HERE / "wild/video_pairs.tsv"), delimiter="\t", quoting=csv.QUOTE_NONE))]
     else:
-        rows = list(csv.DictReader(open(HERE / "items.tsv"), delimiter="\t", quoting=csv.QUOTE_NONE))
+        rows = list(csv.DictReader(open(HERE / f"{a.set}.tsv"), delimiter="\t", quoting=csv.QUOTE_NONE))
     if a.pairs:
         return pairs(rows, a)
     systems = {"stem-vaani": lambda t: normalize(t, a.style)}

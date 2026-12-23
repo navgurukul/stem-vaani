@@ -78,6 +78,8 @@ NO2 CaO MgO KOH Na2CO3 NaHCO3 CuSO4 ZnSO4 FeSO4 AgNO3 KMnO4 C2H5OH CH3COOH Fe2O3
 SO3 N2O O3 Cl2 C2H6 C2H4 C2H2 C3H8 CaSO4 BaSO4 PbO Ca(OH)2 Mg(OH)2""".split() if any(ch.isdigit() for ch in f)}
 # small-letter formulae with no digit: only next to a chemistry word
 TYPED_PLAIN = {f.lower(): f for f in "NaCl HCl NaOH MgO CaO KOH KCl ZnO CuO HBr AgCl FeS".split()}
+# these are no word in any language we meet, so they are formulae anywhere
+TYPED_SURE = {f.lower(): f for f in "NaCl NaOH KCl MgO ZnO CuO AgCl".split()}
 # words that are never variables, even next to an = or a +
 NEVER_VARS = set("kya hai ho to so or and the is if ya aur ka ki ke ko se na ans not are for".split())
 CHEM_CUES = """गैस अम्ल क्षार लवण ऑक्साइड सूत्र अणु यौगिक तत्व अभिक्रिया रासायनिक परमाणु आयन धातु अधातु विलयन एसिड

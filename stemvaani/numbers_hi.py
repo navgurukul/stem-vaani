@@ -76,3 +76,17 @@ def english(n: int) -> str:
 
 def ordinal(n: int) -> str:
     return ORDINALS.get(n) or cardinal(n) + "वाँ"
+
+
+def part(whole: int, num: int, den: int, before: bool = False):
+    """Everyday words for a number and a half or a quarter: (2, 1, 2) -> ढाई, (7, 1, 2) -> साढ़े सात, (6, 1, 4) -> सवा छह,
+    (6, 3, 4) -> पौने सात. before=True: `whole` is already the next number (a quarter TO seven). None if no such word."""
+    if den == 4 and num == 2:
+        num, den = 1, 2
+    if den == 2 and num == 1:
+        return {1: "डेढ़", 2: "ढाई"}.get(whole) or "साढ़े " + cardinal(whole)
+    if den == 4 and num == 1:
+        return "सवा " + cardinal(whole)
+    if den == 4 and num == 3:
+        return "पौने " + cardinal(whole if before else whole + 1)
+    return None
