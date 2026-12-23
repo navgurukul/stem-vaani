@@ -60,7 +60,7 @@ Three sets of lines, each with a reading written by hand, never by the tool.
 |---|---:|---|
 | `bench/items.tsv` | 614 | Made from templates in `bench/make_bench.py`. **The rules were tuned on this set.** |
 | `bench/heldout.tsv` | 180 | Written by a separate agent that never saw the rules. Scored once untouched, then used to fix faults. |
-| `bench/heldout2.tsv` | 150 | Written the same way after those fixes. Scored once. Nothing was changed after it. |
+| `bench/heldout2.tsv` | 150 | Written the same way, by a fresh agent, after those fixes. Scored once untouched, then also used to fix faults. |
 | `bench/wild/video_pairs.tsv` | 778 | Real lines from NavGurukul lesson-video scripts: the caption on screen and what a person wrote for the voice. |
 
 A line passes when `meaning(our reading)` is the same token list as `meaning(the hand-written reading)`. So

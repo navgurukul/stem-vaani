@@ -2,8 +2,9 @@
 
     python3 bench/score_audio.py [results folder] [--show ours] [--json out.json]
 
-The results folder is what kaggle/run.py made: results_<recogniser>.jsonl (id, voice, kind, text, heard) and
-items_with_llm.json. Nothing here needs a GPU.
+The results folder holds what kaggle/run.py made, one sub-folder per job (results/a, results/b ...): each has
+results_<recogniser>.jsonl (id, voice, kind, text, heard) and items_with_llm.json. All jobs are read together.
+Nothing here needs a GPU.
 
 For every line: gold = meaning(the hand-written reference reading). A clip passes when meaning(what the recogniser
 heard) is the same list of maths tokens. Kinds of text the voice was given:
@@ -13,6 +14,9 @@ heard) is the same list of maths tokens. Kinds of text the voice was given:
   ours_first  what stem-vaani said on a blind set BEFORE that set was used to fix it (blind sets only)
   llm7b    an open 7B LLM asked to rewrite the line for a Hindi voice (needs a GPU server)
   llm1b    an open 1.5B LLM, the size that could just about run on a phone
+  llm7bfs  the 7B LLM shown 24 worked examples instead of 4
+  llm14b, llm14bfs  an open 14B LLM (4-bit), with 4 and with 24 worked examples
+  nemo     NVIDIA NeMo text processing, Hindi rules: the existing open tool for this job
   ref      the hand-written reference reading itself: the CEILING of this test, since voice and recogniser both slip
 """
 import argparse
@@ -27,9 +31,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from stemvaani import meaning, compare  # noqa: E402
 
-KINDS = ["raw", "numonly", "llm1b", "llm7b", "ours_first", "ours", "ref"]
+KINDS = ["raw", "numonly", "nemo", "llm1b", "llm7b", "llm7bfs", "llm14b", "llm14bfs", "ours_first", "ours", "ref"]
+TEXT_KINDS = ["nemo", "llm1b", "llm7b", "llm7bfs", "llm14b", "llm14bfs", "ours_first", "ours"]
 NAMES = {"raw": "written line as is", "numonly": "numbers written out by hand", "llm1b": "1.5B LLM rewrite",
-         "llm7b": "7B LLM rewrite", "ours": "stem-vaani (rules)", "ours_first": "stem-vaani before it saw the set", "ref": "reference reading (ceiling)"}
+         "llm7b": "7B LLM rewrite", "llm7bfs": "7B LLM, 24 examples", "llm14b": "14B LLM rewrite",
+         "llm14bfs": "14B LLM, 24 examples", "nemo": "NVIDIA NeMo Hindi rules", "ours": "stem-vaani (rules)", "ours_first": "stem-vaani before it saw the set", "ref": "reference reading (ceiling)"}
 
 
 def wilson(ok, n):
@@ -47,10 +53,24 @@ def load(folder):
     for name in ("items", "heldout", "heldout2"):
         for r in csv.DictReader(open(HERE / f"{name}.tsv"), delimiter="\t", quoting=csv.QUOTE_NONE):
             items[r["id"]] = dict(set=name, cat=r["cat"], line=r["kind"], written=r["written"], gold=meaning(r["spoken"]))
-    runs = {}
-    for p in sorted(Path(folder).glob("results_*.jsonl")):
-        runs[p.stem[len("results_"):]] = [json.loads(line) for line in open(p)]
+    runs, seen = {}, set()
+    for p in sorted(Path(folder).rglob("results_*.jsonl")):
+        tag = p.stem[len("results_"):]
+        for line in open(p):
+            r = json.loads(line)
+            k = (tag, r["id"], r["voice"], r["kind"])
+            if k not in seen:                  # the same clip from two jobs: keep the first
+                seen.add(k); runs.setdefault(tag, []).append(r)
     return items, runs
+
+
+def rewrites(folder):
+    """Every job's items_with_llm.json, joined by line id."""
+    out = {}
+    for p in sorted(Path(folder).rglob("items_with_llm.json")):
+        for it in json.load(open(p)):
+            out.setdefault(it["id"], {}).update({k: v for k, v in it.items() if v not in (None, "")})
+    return out
 
 
 def score(items, rows):
@@ -73,15 +93,12 @@ def score(items, rows):
 
 def text_level(items, folder):
     """Before any voice: does each rewrite, as TEXT, mean what the reference means?"""
-    p = Path(folder) / "items_with_llm.json"
-    if not p.exists():
-        return {}
     tally = collections.defaultdict(lambda: [0, 0, 0, 0])
-    for it in json.load(open(p)):
+    for it in rewrites(folder).values():
         base = items.get(it["id"])
         if base is None:
             continue
-        for kind in ("ours", "ours_first", "llm7b", "llm1b"):
+        for kind in TEXT_KINDS:
             if it.get(kind) is None:
                 continue
             err, n = compare(base["gold"], meaning(it[kind]))
@@ -140,7 +157,9 @@ def main():
     if tl:
         print("\n## Before any voice: is the rewritten TEXT right?\n")
         print("| rewrite | all | tuned set | blind set 1 | blind set 2 |\n|---|---:|---:|---:|---:|")
-        for kind in ("llm1b", "llm7b", "ours_first", "ours"):
+        for kind in TEXT_KINDS:
+            if not tl.get((kind, "all")):
+                continue
             cells = []
             for g in ("all", "set:items", "set:heldout", "set:heldout2"):
                 n, ok, err, tot = tl.get((kind, g), [0, 0, 0, 0])
@@ -148,9 +167,9 @@ def main():
             print(f"| {NAMES[kind]} | " + " | ".join(cells) + " |")
             summary["text"].update({f"{kind}|{g}": dict(zip(("n", "ok", "err", "tok"), tl.get((kind, g), [0, 0, 0, 0])))
                                     for g in ("all", "set:items", "set:heldout", "set:heldout2")})
-    t = Path(a.folder) / "times.json"
-    if t.exists():
-        summary["times"] = json.load(open(t))
+    summary["times"] = {}
+    for t in sorted(Path(a.folder).rglob("times.json")):
+        summary["times"].update(json.load(open(t)))
     if a.json:
         Path(a.json).write_text(json.dumps(summary, indent=1))
 

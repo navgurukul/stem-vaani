@@ -1,6 +1,9 @@
 """Make the folder `kaggle kernels push` takes: run.py with the benchmark lines inside, and kernel-metadata.json.
 
-    python3 kaggle/make_kit.py <kaggle username> [--out <folder>] [--name stem-vaani-bench]
+    python3 kaggle/make_kit.py <kaggle username> --job a [--out <folder>] [--name stem-vaani-a]
+
+The work is cut into jobs so several accounts can run side by side. Every job hears its clips with all four
+recognisers. Download each job's output into results/<job>/ ; bench/score_audio.py reads them all together.
 """
 import argparse, base64, csv, json, random, re, sys, zlib
 from pathlib import Path
@@ -9,6 +12,22 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from stemvaani import normalize  # noqa: E402
 from stemvaani import numbers_hi as N  # noqa: E402
+
+
+EARS = ["whisper_large_v3", "whisper_hindi_vasista", "mms_1b_hin", "indicwav2vec_hin"]
+Q7, Q1, Q14 = "Qwen/Qwen2.5-7B-Instruct", "Qwen/Qwen2.5-1.5B-Instruct", "Qwen/Qwen2.5-14B-Instruct"
+JOBS = {
+    # the main table: the voice in our apps reads every way of preparing the text
+    "a": dict(nemo=0, llms=[[Q7, 0, [["llm7b", "short"]]], [Q1, 0, [["llm1b", "short"]]]],
+              voices={"pratham": ["raw", "numonly", "ours", "ours_first", "ref", "llm7b", "llm1b"]}),
+    # the same test in two more voices, so the result is not one voice's habit
+    "b": dict(nemo=0, llms=[], voices={"priyamvada": ["raw", "numonly", "ours", "ours_first", "ref"],
+                                       "mms": ["raw", "numonly", "ours", "ours_first", "ref"]}),
+    # stronger outside tools: NVIDIA NeMo's Hindi rules, and the 7B model shown 24 worked examples
+    "c": dict(nemo=1, llms=[[Q7, 0, [["llm7bfs", "long"]]]], voices={"pratham": ["nemo", "llm7bfs"]}),
+    # a model twice the size (4-bit), with 4 and with 24 worked examples
+    "d": dict(nemo=0, llms=[[Q14, 1, [["llm14b", "short"], ["llm14bfs", "long"]]]], voices={"pratham": ["llm14b", "llm14bfs"]}),
+}
 
 
 def numbers_only(text):
@@ -21,8 +40,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("account")
     ap.add_argument("--out", default=str(ROOT.parent / "stem-vaani-work/kit"))
-    ap.add_argument("--name", default="stem-vaani-bench")
+    ap.add_argument("--job", default="a", choices=sorted(JOBS))
+    ap.add_argument("--name", default="")
     a = ap.parse_args()
+    a.name = a.name or "stem-vaani-" + a.job
+    conf = dict(JOBS[a.job], job=a.job, listeners=EARS)
     items = []
     first = json.loads((ROOT / "bench/first_run_readings.json").read_text())      # what the tool said before a blind set was used
     for name in ("items.tsv", "heldout.tsv", "heldout2.tsv"):
@@ -41,13 +63,13 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     data = base64.b64encode(zlib.compress(json.dumps(items, ensure_ascii=False).encode(), 9)).decode()
-    code = (ROOT / "kaggle/run.py").read_text().replace('"@@DATA@@"', '"' + data + '"')
+    code = (ROOT / "kaggle/run.py").read_text().replace('"@@DATA@@"', '"' + data + '"', 1)
+    code = code.replace('"@@CONF@@"', json.dumps(json.dumps(conf)), 1)
     (out / "run.py").write_text(code)
     (out / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{a.account}/{a.name}", "title": a.name, "code_file": "run.py", "language": "python", "kernel_type": "script",
         "is_private": "true", "enable_gpu": "true", "enable_internet": "true", "machine_shape": "NvidiaTeslaT4",
         "dataset_sources": [], "kernel_sources": [], "competition_sources": [], "model_sources": []}, indent=1))
-    (out / "items.json").write_text(json.dumps(items, ensure_ascii=False, indent=0))
     print(len(items), "items ->", out, f"({len(code) // 1024} kB)")
 
 

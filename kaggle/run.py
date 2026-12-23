@@ -1,29 +1,40 @@
-"""One Kaggle session (two T4s): speak every benchmark line through real voices, let a recogniser listen back.
+"""One Kaggle session (two T4s): speak benchmark lines through real voices, let recognisers listen back.
 
-Made by kaggle/make_kit.py, which puts the lines in place of the DATA marker. Nothing here scores anything: the
-transcripts go home as results.jsonl and are scored on the Mac (bench/score_audio.py), so the scorer can change
-without another GPU run.
+Made by kaggle/make_kit.py, which puts the lines in place of the DATA marker and the job's settings in place of the
+CONF marker. Nothing here scores anything: the transcripts go home as results_<recogniser>.jsonl and are scored on
+the Mac (bench/score_audio.py), so the scorer can change without another GPU run.
 
-Stages, each keeps what it made in /kaggle/working even if a later one fails:
-  1 llm     two open LLMs rewrite each written line for a Hindi voice (the big-model baseline)
+The work is cut into jobs so that several accounts can run side by side (see JOBS in make_kit.py). Each job does:
+  1 text    other ways of preparing the text: open LLMs asked to rewrite the line, NVIDIA NeMo's Hindi rules
   2 speak   sherpa-onnx 1.13.8 with stock Piper Hindi voices (the engine in our apps), and MMS-TTS Hindi
-  3 listen  Whisper large-v3 (Hindi), two GPUs
-  4 more    two more recognisers on the first voice's clips (a Hindi-tuned Whisper, and MMS-1B, which has no language
-            model), to see that the result is not one recogniser's habit; and Whisper again through another runtime
-            if the first one could not use the GPU
-Local smoke test: SMOKE=1 LIMIT=12 python kaggle/run.py  (CPU, no LLM, no MMS, small Whisper)
+  3 listen  Whisper large-v3, a Hindi-tuned Whisper, MMS-1B and IndicWav2Vec (the last two have no language model,
+            so no habit of tidying what they hear). Every recogniser hears every clip of the job.
+Each stage keeps what it made in /kaggle/working even if a later one fails.
+Local smoke test: SMOKE=1 LIMIT=12 python kaggle/run.py  (CPU, no LLM, small Whisper only)
 """
-import base64, hashlib, json, os, subprocess, sys, time, zlib
+import base64, hashlib, json, os, shutil, subprocess, sys, time, zlib
 from pathlib import Path
 
 DATA = "@@DATA@@"
+CONF_RAW = "@@CONF@@"
 SMOKE = os.environ.get("SMOKE") == "1"
 LIMIT = int(os.environ.get("LIMIT", "0"))
 W = Path(os.environ.get("OUT", "/kaggle/working"))
 T = Path(os.environ.get("TMP", "/kaggle/temp/sv"))
 W.mkdir(parents=True, exist_ok=True); T.mkdir(parents=True, exist_ok=True)
+if not SMOKE:
+    os.environ["HF_HOME"] = str(T / "hf")          # the big disk, and a place a used model can be deleted from
 T0 = time.time()
 TIMES = {}
+CONF = json.loads(CONF_RAW) if not CONF_RAW.startswith("@@") else {
+    "job": "main", "nemo": 0,
+    "llms": [["Qwen/Qwen2.5-7B-Instruct", 0, [["llm7b", "short"]]], ["Qwen/Qwen2.5-1.5B-Instruct", 0, [["llm1b", "short"]]]],
+    "voices": {"pratham": ["raw", "numonly", "ours", "ours_first", "ref", "llm7b", "llm1b"],
+               "priyamvada": ["raw", "ours", "ours_first", "ref"],
+               "mms": ["raw", "numonly", "ours", "ours_first", "ref"]},
+    "listeners": ["whisper_large_v3", "whisper_hindi_vasista", "mms_1b_hin", "indicwav2vec_hin"]}
+if SMOKE:
+    CONF.update(llms=[], nemo=0, voices={"pratham": ["raw", "numonly", "ours", "ref"]}, listeners=["smoke"])
 
 
 def log(*a):
@@ -39,74 +50,145 @@ def key(text):
     return hashlib.sha1(text.encode()).hexdigest()[:16]
 
 
+def save_times():
+    (W / "times.json").write_text(json.dumps(TIMES, indent=1))
+
+
 items = json.loads(zlib.decompress(base64.b64decode(DATA)))
 if LIMIT:
     items = items[:: max(1, len(items) // LIMIT)][:LIMIT]
-log(len(items), "items")
+log(len(items), "items, job", CONF["job"])
 
-# ---------------------------------------------------------------------------------------------------- 1 llm
+# ---------------------------------------------------------------------------------------------------- 1 text
 SYSTEM = ("You prepare text for a Hindi text-to-speech voice used in Indian schools. Rewrite the line so that every "
           "number, sign, unit and formula is written out in Devanagari words exactly as a Hindi-medium maths or "
           "science teacher would SAY it aloud. Leave every ordinary word as it is. Output only the rewritten line.")
-SHOTS = [("12 + 7 = 19", "बारह प्लस सात बराबर उन्नीस"),
-         ("x² − 4x = 0", "एक्स स्क्वेयर माइनस चार एक्स बराबर शून्य"),
-         ("CO₂ एक गैस है।", "सी ओ टू एक गैस है।"),
-         ("बस की चाल 40 km/h है।", "बस की चाल चालीस किलोमीटर प्रति घंटा है।")]
-LLMS = [] if SMOKE else [("llm7b", "Qwen/Qwen2.5-7B-Instruct"), ("llm1b", "Qwen/Qwen2.5-1.5B-Instruct")]
+SHOTS = {"short": [("12 + 7 = 19", "बारह प्लस सात बराबर उन्नीस"),
+                   ("x² − 4x = 0", "एक्स स्क्वेयर माइनस चार एक्स बराबर शून्य"),
+                   ("CO₂ एक गैस है।", "सी ओ टू एक गैस है।"),
+                   ("बस की चाल 40 km/h है।", "बस की चाल चालीस किलोमीटर प्रति घंटा है।")]}
+SHOTS["long"] = SHOTS["short"] + [       # twenty more, one for each kind of notation, so the model is given every chance
+    ("3/4 + 1/4 = 1", "तीन बटा चार प्लस एक बटा चार, बराबर एक"),
+    ("√49 = 7", "रूट उनचास बराबर सात"),
+    ("2³ × 5 = 40", "दो क्यूब गुणा पाँच, बराबर चालीस"),
+    ("कमरे का क्षेत्रफल 25 m² है।", "कमरे का क्षेत्रफल पच्चीस वर्ग मीटर है।"),
+    ("आज तापमान 37.5°C है।", "आज तापमान सैंतीस दशमलव पाँच डिग्री सेल्सियस है।"),
+    ("200 का 15% = 30", "दो सौ का पंद्रह प्रतिशत, बराबर तीस"),
+    ("कक्षा 6-8 के बच्चे आएँगे।", "कक्षा छह से आठ के बच्चे आएँगे।"),
+    ("H₂SO₄ एक अम्ल है।", "एच टू एस ओ फ़ोर एक अम्ल है।"),
+    ("2H₂ + O₂ → 2H₂O", "टू एच टू प्लस ओ टू देता है टू एच टू ओ"),
+    ("sin 30° = 1/2", "साइन तीस डिग्री बराबर एक बटा दो"),
+    ("₹1,250 में 5 kg चावल मिला।", "एक हज़ार दो सौ पचास रुपये में पाँच किलोग्राम चावल मिला।"),
+    ("(a + b)² = a² + 2ab + b²", "ए प्लस बी, होल स्क्वेयर बराबर ए स्क्वेयर प्लस दो ए बी प्लस बी स्क्वेयर"),
+    ("5 × (3 − 1) = 10", "पाँच गुणा, ब्रैकेट में तीन माइनस एक ब्रैकेट बंद, बराबर दस"),
+    ("ट्रेन 10:30 बजे आएगी।", "ट्रेन साढ़े दस बजे आएगी।"),
+    ("F = ma, जहाँ m = 2 kg", "एफ़ बराबर एम ए, जहाँ एम बराबर दो किलोग्राम"),
+    ("x < 5 और y ≥ 3", "एक्स लेस दैन पाँच और वाई ग्रेटर दैन या बराबर तीन"),
+    ("-7 + 12 = 5", "माइनस सात प्लस बारह, बराबर पाँच"),
+    ("a:b = 2:3", "ए अनुपात बी बराबर दो अनुपात तीन"),
+    ("1 km = 1000 m", "एक किलोमीटर बराबर एक हज़ार मीटर"),
+    ("NaCl पानी में घुल जाता है।", "एन ए सी एल पानी में घुल जाता है।")]
 
 
-def run_llm(tag, name):
+def run_llm(name, four_bit, runs):
+    """Load one model once; each run is (tag, which examples it is shown)."""
+    import gc
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     tok = AutoTokenizer.from_pretrained(name)
     tok.padding_side = "left"
-    model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=torch.float16, device_map="auto")
+    if four_bit:
+        from transformers import BitsAndBytesConfig
+        q = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16)
+        model = AutoModelForCausalLM.from_pretrained(name, quantization_config=q, device_map="auto")
+    else:
+        model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=torch.float16, device_map="auto")
     todo = sorted({it["raw"] for it in items})
-    out, t0 = {}, time.time()
-    B = 12
-    for k in range(0, len(todo), B):
-        batch = todo[k:k + B]
-        prompts = []
-        for text in batch:
-            msgs = [{"role": "system", "content": SYSTEM}]
-            for a, b in SHOTS:
-                msgs += [{"role": "user", "content": a}, {"role": "assistant", "content": b}]
-            msgs.append({"role": "user", "content": text})
-            prompts.append(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True))
-        enc = tok(prompts, return_tensors="pt", padding=True).to(model.device)
-        with torch.no_grad():
-            gen = model.generate(**enc, max_new_tokens=200, do_sample=False, repetition_penalty=1.05)
-        for text, g in zip(batch, gen):
-            out[text] = tok.decode(g[enc["input_ids"].shape[1]:], skip_special_tokens=True).strip().split("\n")[0]
-        if k % (B * 10) == 0:
-            log(tag, k, "/", len(todo), "|", batch[0], "->", out[batch[0]])
-    TIMES[tag + "_seconds_per_line"] = (time.time() - t0) / max(1, len(todo))
-    (W / f"{tag}.json").write_text(json.dumps(out, ensure_ascii=False, indent=0))
+    for tag, shots in runs:
+        out, t0 = {}, time.time()
+        B = 8 if (four_bit or shots == "long") else 12
+        for k in range(0, len(todo), B):
+            batch = todo[k:k + B]
+            prompts = []
+            for text in batch:
+                msgs = [{"role": "system", "content": SYSTEM}]
+                for a, b in SHOTS[shots]:
+                    msgs += [{"role": "user", "content": a}, {"role": "assistant", "content": b}]
+                msgs.append({"role": "user", "content": text})
+                prompts.append(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True))
+            enc = tok(prompts, return_tensors="pt", padding=True).to(model.device)
+            with torch.no_grad():
+                gen = model.generate(**enc, max_new_tokens=200, do_sample=False, repetition_penalty=1.05)
+            for text, g in zip(batch, gen):
+                out[text] = tok.decode(g[enc["input_ids"].shape[1]:], skip_special_tokens=True).strip().split("\n")[0]
+            if k % (B * 10) == 0:
+                log(tag, k, "/", len(todo), "|", batch[0], "->", out[batch[0]])
+        TIMES[tag + "_seconds_per_line"] = (time.time() - t0) / max(1, len(todo))
+        (W / f"{tag}.json").write_text(json.dumps(out, ensure_ascii=False, indent=0))
+        for it in items:
+            it[tag] = out.get(it["raw"], "")
+        save_times()
     del model
-    import gc
     gc.collect(); torch.cuda.empty_cache()
-    return out
+    shutil.rmtree(T / "hf" / "hub" / ("models--" + name.replace("/", "--")), ignore_errors=True)
+
+
+NEMO = r'''
+import json, sys, time
+t0 = time.time()
+from nemo_text_processing.text_normalization.normalize import Normalizer
+n = Normalizer(input_case="cased", lang="hi")
+print("nemo ready in", round(time.time() - t0), "s", flush=True)
+lines = json.load(open(sys.argv[1])); out = {}; bad = 0; t0 = time.time()
+for k, s in enumerate(lines):
+    try:
+        out[s] = n.normalize(s, verbose=False)
+    except Exception as e:
+        bad += 1; out[s] = s
+        if bad <= 8:
+            print("nemo could not read", s[:60], repr(e)[:160], flush=True)
+    if k % 200 == 0:
+        print("nemo", k, len(lines), "|", s[:50], "->", out[s][:80], flush=True)
+json.dump({"out": out, "bad": bad, "seconds_per_line": (time.time() - t0) / max(1, len(lines))}, open(sys.argv[2], "w"),
+          ensure_ascii=False)
+'''
+
+
+def run_nemo():
+    """NVIDIA NeMo's hand-written Hindi rules for text-to-speech: the existing open tool for this job."""
+    sh(f"{sys.executable} -m pip install -q nemo_text_processing 2>&1 | tail -2")
+    (T / "nemo.py").write_text(NEMO)
+    (T / "nemo_in.json").write_text(json.dumps(sorted({it["raw"] for it in items}), ensure_ascii=False))
+    code = subprocess.run([sys.executable, str(T / "nemo.py"), str(T / "nemo_in.json"), str(T / "nemo_out.json")]).returncode
+    got = json.loads((T / "nemo_out.json").read_text())
+    log("nemo exit", code, "| lines it could not read:", got["bad"], "of", len(got["out"]))
+    TIMES["nemo_seconds_per_line"] = got["seconds_per_line"]
+    TIMES["nemo_lines_failed"] = got["bad"]
+    (W / "nemo.json").write_text(json.dumps(got["out"], ensure_ascii=False, indent=0))
+    for it in items:
+        it["nemo"] = got["out"].get(it["raw"], "")
 
 
 if not SMOKE:
     sh("nvidia-smi -L")
     sh(f"{sys.executable} -m pip install -q sherpa-onnx==1.13.8 faster-whisper soundfile 2>&1 | tail -2")
-for tag, name in LLMS:
+    if any(q for _, q, _ in CONF["llms"]):
+        sh(f"{sys.executable} -m pip install -q -U bitsandbytes accelerate 2>&1 | tail -2")
+if CONF["nemo"]:
     try:
-        got = run_llm(tag, name)
-        for it in items:
-            it[tag] = got.get(it["raw"], "")
+        run_nemo()
     except Exception as e:  # noqa: BLE001
-        log("LLM FAILED", tag, repr(e)[:300])
+        log("NEMO FAILED", repr(e)[:300])
+for name, four_bit, runs in CONF["llms"]:
+    try:
+        run_llm(name, four_bit, runs)
+    except Exception as e:  # noqa: BLE001
+        log("LLM FAILED", name, repr(e)[:300])
+(W / "items_with_llm.json").write_text(json.dumps(items, ensure_ascii=False))
+save_times()
 
 # ---------------------------------------------------------------------------------------------------- 2 speak
-VOICES = {  # voice -> the kinds of text it reads
-    "pratham": ["raw", "numonly", "ours", "ours_first", "ref", "llm7b", "llm1b"],
-    "priyamvada": ["raw", "ours", "ours_first", "ref"],
-    "mms": ["raw", "numonly", "ours", "ours_first", "ref"],
-}
-if SMOKE:
-    VOICES = {"pratham": ["raw", "numonly", "ours", "ref"]}
+VOICES = CONF["voices"]   # voice -> the kinds of text it reads
 jobs = {}   # (voice, text key) -> text
 for voice, kinds in VOICES.items():
     for it in items:
@@ -201,6 +283,11 @@ for voice in VOICES:
         log("VOICE FAILED", voice, repr(e)[:300])
 
 # ---------------------------------------------------------------------------------------------------- 3 listen
+import glob
+cuda_libs = glob.glob("/usr/local/lib/python3*/dist-packages/nvidia/*/lib")      # the GPU libraries that came with torch
+ENV = dict(os.environ, LD_LIBRARY_PATH=":".join(cuda_libs + [os.environ.get("LD_LIBRARY_PATH", "")]))
+GPUS = [-1] if SMOKE else [0, 1]
+
 LISTEN = r'''
 import json, sys, os
 from pathlib import Path
@@ -227,31 +314,69 @@ with open(out, "w") as f:
             text = "!ERROR " + repr(e)[:100]
         f.write(json.dumps({"voice": p.parent.name, "key": p.stem, "heard": text}, ensure_ascii=False) + "\n")
         if n % 500 == 0:
-            f.flush(); print("listen", part, n, len(files), flush=True)
+            f.flush(); print("listen", name[-24:], part, n, len(files), "|", text[:60], flush=True)
 '''
 (T / "listen.py").write_text(LISTEN)
-name = os.environ.get("WHISPER", "large-v3")
-gpus = [-1] if SMOKE else [0, 1]
-t0 = time.time()
-import glob
-cuda_libs = glob.glob("/usr/local/lib/python3*/dist-packages/nvidia/*/lib")      # the GPU libraries that came with torch
-env = dict(os.environ, LD_LIBRARY_PATH=":".join(cuda_libs + [os.environ.get("LD_LIBRARY_PATH", "")]))
-procs = [subprocess.Popen([sys.executable, str(T / "listen.py"), str(g), str(n), str(len(gpus)), str(CLIPS), str(T / f"heard_{n}.jsonl"), name],
-                          env=env)
-         for n, g in enumerate(gpus)]
-codes = [p.wait() for p in procs]
-TIMES["listen_s"] = time.time() - t0
-log("listen done", codes)
-heard = {}
-for n in range(len(gpus)):
-    p = T / f"heard_{n}.jsonl"
-    if p.exists():
-        for line in open(p):
-            r = json.loads(line)
-            heard[(r["voice"], r["key"])] = r["heard"]
+
+# A recogniser with no language model on top (CTC, greedy): it writes what it hears, sound by sound.
+CTC = r'''
+import json, sys
+from pathlib import Path
+from math import gcd
+import soundfile as sf, torch
+from scipy.signal import resample_poly
+from transformers import AutoProcessor, Wav2Vec2ForCTC, Wav2Vec2Processor
+which, gpu, clips, out = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
+dev = "cuda:%d" % gpu
+if which == "mms_1b_hin":
+    proc = AutoProcessor.from_pretrained("facebook/mms-1b-all", target_lang="hin")
+    model = Wav2Vec2ForCTC.from_pretrained("facebook/mms-1b-all", target_lang="hin", ignore_mismatched_sizes=True)
+else:
+    proc = Wav2Vec2Processor.from_pretrained("ai4bharat/indicwav2vec-hindi")
+    model = Wav2Vec2ForCTC.from_pretrained("ai4bharat/indicwav2vec-hindi")
+model = model.to(dev).eval()
+files = sorted(clips.glob("*/*.wav"))
+bad = 0
+with open(out, "w") as f:
+    for n, p in enumerate(files):
+        try:
+            x, sr = sf.read(str(p), dtype="float32")
+            if x.ndim > 1:
+                x = x.mean(axis=1)
+            if sr != 16000:
+                g = gcd(sr, 16000)
+                x = resample_poly(x, 16000 // g, sr // g).astype("float32")
+            enc = proc(x, sampling_rate=16000, return_tensors="pt").to(dev)
+            with torch.no_grad():
+                ids = model(**enc).logits.argmax(-1)[0]
+            text = proc.decode(ids).strip()
+        except Exception as e:
+            bad += 1
+            text = "!ERROR " + repr(e)[:100]
+            if bad <= 3:
+                print(which, "failed", repr(e)[:200], flush=True)
+        f.write(json.dumps({"voice": p.parent.name, "key": p.stem, "heard": text}, ensure_ascii=False) + "\n")
+        if n % 500 == 0:
+            f.flush(); print("listen", which, n, len(files), "|", text[:60], flush=True)
+'''
+(T / "ctc.py").write_text(CTC)
+
+
+def read_heard(paths):
+    table = {}
+    for p in paths:
+        if Path(p).exists():
+            for line in open(p):
+                try:
+                    r = json.loads(line)
+                except Exception:  # noqa: BLE001
+                    continue
+                table[(r["voice"], r["key"])] = r["heard"]
+    return table
 
 
 def write_results(tag, table):
+    n = 0
     with open(W / f"results_{tag}.jsonl", "w") as f:
         for it in items:
             for voice, kinds in VOICES.items():
@@ -260,25 +385,25 @@ def write_results(tag, table):
                     if text and (voice, key(text)) in table:
                         f.write(json.dumps({"id": it["id"], "voice": voice, "kind": kind, "text": text,
                                             "heard": table[(voice, key(text))]}, ensure_ascii=False) + "\n")
+                        n += 1
+    bad = sum(1 for v in table.values() if v.startswith("!ERROR"))
+    log("results", tag, n, "rows,", len(table), "clips heard,", bad, "errors")
+    save_times()
+    return len(table) - bad
 
 
-write_results("whisper_large_v3" if not SMOKE else "smoke", heard)
-(W / "times.json").write_text(json.dumps(TIMES, indent=1))
-(W / "items_with_llm.json").write_text(json.dumps(items, ensure_ascii=False))
+def listen_fw(tag, name):
+    """Whisper through faster-whisper, one worker per GPU."""
+    t0 = time.time()
+    outs = [T / f"heard_{tag}_{n}.jsonl" for n in range(len(GPUS))]
+    procs = [subprocess.Popen([sys.executable, str(T / "listen.py"), str(g), str(n), str(len(GPUS)), str(CLIPS), str(outs[n]), name],
+                              env=ENV) for n, g in enumerate(GPUS)]
+    codes = [p.wait() for p in procs]
+    TIMES[tag + "_s"] = time.time() - t0
+    log("listen", tag, "done", codes)
+    return write_results(tag, read_heard(outs))
 
-# sample clips to listen to at home: raw, ours and ref of the chosen lines, in the first voice
-import shutil
-keep = W / "listen"
-keep.mkdir(exist_ok=True)
-for it in items:
-    if it.get("listen"):
-        for kind in ("raw", "ours", "ref"):
-            src = CLIPS / "pratham" / f"{key(it[kind])}.wav"
-            if src.exists():
-                shutil.copy(src, keep / f"{it['id']}.{kind}.wav")
-sh(f"cd {W} && tar cf listen.tar listen && rm -rf listen")
 
-# ------------------------------------------------------------------------------------------- 4 more listeners
 def load16(p):
     from math import gcd
     import soundfile as sf
@@ -292,94 +417,114 @@ def load16(p):
     return x
 
 
-def listen_hf(model_name, files, tag):
-    """A Whisper-family model through transformers. Tries the ways of asking for Hindi that different versions take."""
+def listen_hf(model_name, files, tag, base="openai/whisper-large-v2"):
+    """A Whisper-family model through transformers: the fallback. It gives up if it is too slow to finish."""
     import torch
-    from transformers import pipeline
+    from transformers import GenerationConfig, pipeline
     asr = pipeline("automatic-speech-recognition", model=model_name, torch_dtype=torch.float16, device=0)
-
-    def run(paths, way):
-        batch = [{"raw": load16(p), "sampling_rate": 16000} for p in paths]
-        if way == "kwargs":
-            return asr(batch, batch_size=16, generate_kwargs={"language": "hi", "task": "transcribe"})
-        return asr(batch, batch_size=16)
-
-    way = None
-    for w in ("kwargs", "forced", "plain"):
-        try:
-            if w == "forced":
-                asr.model.generation_config.forced_decoder_ids = asr.tokenizer.get_decoder_prompt_ids(language="hi", task="transcribe")
-            if w == "plain":
-                asr.model.generation_config.forced_decoder_ids = None
-            got = run(files[:2], w)
-            way = w
-            log(tag, "asks for Hindi by:", w, "|", got[0]["text"][:80])
-            break
-        except Exception as e:  # noqa: BLE001
-            log(tag, "way", w, "failed:", repr(e)[:200])
-    if way is None:
-        raise RuntimeError("no way to run " + model_name)
+    try:                                  # fine-tuned copies often carry an old generation config that never stops
+        asr.model.generation_config = GenerationConfig.from_pretrained(base)
+    except Exception as e:  # noqa: BLE001
+        log(tag, "kept its own generation config:", repr(e)[:120])
+    kw = {"language": "hi", "task": "transcribe", "max_new_tokens": 225}
     table, t0 = {}, time.time()
     for k in range(0, len(files), 16):
         part = files[k:k + 16]
         try:
-            outs = run(part, way)
+            outs = asr([{"raw": load16(p), "sampling_rate": 16000} for p in part], batch_size=16, generate_kwargs=kw)
         except Exception as e:  # noqa: BLE001
             log(tag, "batch failed", k, repr(e)[:160])
+            if k == 0:
+                raise
             continue
         for p, o in zip(part, outs):
             table[(p.parent.name, p.stem)] = o["text"].strip()
-        if k % 800 == 0:
-            log(tag, k, len(files))
+        if k % 320 == 0:
+            log(tag, k, len(files), "|", outs[0]["text"][:60])
+        if k == 64 and (time.time() - t0) / 80 * len(files) > 5400:
+            raise RuntimeError(f"{tag} too slow: {time.time() - t0:.0f} s for 80 clips")
     TIMES[tag + "_s"] = time.time() - t0
     del asr
     torch.cuda.empty_cache()
     return table
 
 
-def listen_mms(files, tag):
-    """MMS-1B with its Hindi adapter: a CTC model, no language model, so it has no habit of 'tidying' what it hears."""
-    import torch
-    from transformers import AutoProcessor, Wav2Vec2ForCTC
-    proc = AutoProcessor.from_pretrained("facebook/mms-1b-all", target_lang="hin")
-    model = Wav2Vec2ForCTC.from_pretrained("facebook/mms-1b-all", target_lang="hin", ignore_mismatched_sizes=True).to("cuda").eval()
-    table, t0 = {}, time.time()
-    for n, p in enumerate(files):
-        try:
-            enc = proc(load16(p), sampling_rate=16000, return_tensors="pt").to("cuda")
-            with torch.no_grad():
-                ids = model(**enc).logits.argmax(-1)[0]
-            table[(p.parent.name, p.stem)] = proc.decode(ids).strip()
-        except Exception as e:  # noqa: BLE001
-            if n < 5:
-                log(tag, "failed", repr(e)[:200])
-        if n % 800 == 0:
-            log(tag, n, len(files), "|", table.get((p.parent.name, p.stem), "")[:80])
-    TIMES[tag + "_s"] = time.time() - t0
-    del model
-    torch.cuda.empty_cache()
-    return table
+def listen_vasista(tag):
+    """The Hindi-tuned Whisper. First through the fast runtime (convert it once), else through transformers."""
+    repo, d = "vasista22/whisper-hindi-large-v2", T / "vasista_ct2"
+    try:
+        conv = ("from ctranslate2.converters import TransformersConverter; "
+                f"TransformersConverter('{repo}').convert('{d}', quantization='float16', force=True)")
+        code = subprocess.run([sys.executable, "-c", conv]).returncode
+        if code or not (d / "model.bin").exists():
+            raise RuntimeError(f"convert exit {code}")
+        from huggingface_hub import hf_hub_download
+        for f in ("tokenizer.json", "preprocessor_config.json"):
+            try:
+                hf_hub_download(repo, f, local_dir=str(d))
+            except Exception as e:  # noqa: BLE001
+                log(tag, "no", f, "in the repo:", repr(e)[:80])
+        log(tag, "converted:", sorted(x.name for x in d.iterdir()))
+        good = listen_fw(tag, str(d))
+        if good >= 0.9 * len(list(CLIPS.glob("*/*.wav"))):
+            return
+        log(tag, "fast runtime heard only", good, "clips; trying transformers")
+    except Exception as e:  # noqa: BLE001
+        log(tag, "fast runtime failed:", repr(e)[:300])
+    write_results(tag, listen_hf(repo, sorted(CLIPS.glob("*/*.wav")), tag))
 
 
-if not SMOKE:
-    every = sorted(CLIPS.glob("*/*.wav"))
-    bad = sum(1 for v in heard.values() if v.startswith("!ERROR"))
-    log("first listener:", len(heard), "of", len(every), "clips,", bad, "errors")
-    if len(heard) - bad < 0.9 * len(every):      # faster-whisper could not use the GPU here: same model, other runtime
-        try:
-            table = listen_hf("openai/whisper-large-v3", every, "whisper_large_v3_hf")
-            write_results("whisper_large_v3", table)
-        except Exception as e:  # noqa: BLE001
-            log("LISTEN FALLBACK FAILED", repr(e)[:400])
-    first = sorted((CLIPS / "pratham").glob("*.wav"))
+def keep_clips():
+    """Sample clips to listen to at home: the chosen lines, in the first voice, under <id>.<kind>.wav."""
+    keep = W / "listen"
+    keep.mkdir(exist_ok=True)
+    n = 0
+    for voice, kinds in VOICES.items():
+        if voice != "pratham":
+            continue
+        for it in items:
+            if it.get("listen"):
+                for kind in kinds:
+                    src = CLIPS / voice / f"{key(it.get(kind) or '-')}.wav"
+                    if kind != "ours_first" and src.exists():
+                        shutil.copy(src, keep / f"{it['id']}.{kind}.wav"); n += 1
+    if n:
+        sh(f"cd {W} && tar cf listen.tar listen")
+    shutil.rmtree(keep, ignore_errors=True)
+
+
+try:
+    keep_clips()
+except Exception as e:  # noqa: BLE001
+    log("KEEP FAILED", repr(e)[:200])
+
+every = sorted(CLIPS.glob("*/*.wav"))
+log(len(every), "clips to hear")
+for tag in CONF["listeners"]:
     try:
-        write_results("whisper_hindi_vasista", listen_hf("vasista22/whisper-hindi-large-v2", first, "vasista"))
+        if tag == "smoke":
+            listen_fw("smoke", os.environ.get("WHISPER", "tiny"))
+        elif tag == "whisper_large_v3":
+            good = listen_fw(tag, "large-v3")
+            if good < 0.9 * len(every):       # faster-whisper could not use the GPU here: same model, other runtime
+                write_results(tag, listen_hf("openai/whisper-large-v3", every, tag, base="openai/whisper-large-v3"))
+        elif tag == "whisper_hindi_vasista":
+            listen_vasista(tag)
     except Exception as e:  # noqa: BLE001
-        log("LISTEN2 FAILED", repr(e)[:400])
-    (W / "times.json").write_text(json.dumps(TIMES, indent=1))
+        log("LISTENER FAILED", tag, repr(e)[:400])
+    save_times()
+
+ctc = [t for t in CONF["listeners"] if t in ("mms_1b_hin", "indicwav2vec_hin")]
+t0 = time.time()
+procs = [(t, subprocess.Popen([sys.executable, str(T / "ctc.py"), t, str(n % 2), str(CLIPS), str(T / f"heard_{t}.jsonl")], env=ENV))
+         for n, t in enumerate(ctc)]
+for t, p in procs:
+    code = p.wait()
+    TIMES[t + "_s"] = time.time() - t0
     try:
-        write_results("mms_1b_hin", listen_mms(first, "mms_asr"))
+        log("listen", t, "exit", code)
+        write_results(t, read_heard([T / f"heard_{t}.jsonl"]))
     except Exception as e:  # noqa: BLE001
-        log("LISTEN3 FAILED", repr(e)[:400])
-(W / "times.json").write_text(json.dumps(TIMES, indent=1))
+        log("LISTENER FAILED", t, repr(e)[:400])
+save_times()
 log("all done")
