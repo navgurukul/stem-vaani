@@ -1,0 +1,768 @@
+"""The text step: maths and science notation inside Hindi, Hinglish or English text -> words a Hindi voice can say.
+
+    from stemvaani import normalize
+    normalize("3x² + 2x − 5 = 0")            # तीन एक्स स्क्वेयर प्लस दो एक्स माइनस पाँच, बराबर शून्य
+    normalize("H2SO4 का सूत्र")                 # एच टू एस ओ फ़ोर का सूत्र
+    normalize("चाल 20 km/h है", style="shuddh")
+
+Rules only, no model, no dependencies: it runs on a phone before the voice does. Words that are already words are
+left alone. style="classroom" says what a Hindi-medium teacher says (प्लस, स्क्वेयर, रूट); style="shuddh" uses the
+textbook's Hindi terms (धन, का वर्ग, वर्गमूल).
+"""
+import re
+import unicodedata
+
+from . import lexicon as L
+from . import numbers_hi as N
+
+DEV_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+SUP_CHARS = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿˣʸ⁽⁾"
+SUP = str.maketrans(SUP_CHARS, "0123456789+-nxy()")
+SUB_CHARS = "₀₁₂₃₄₅₆₇₈₉₊₋ₙₓ"
+SUB = str.maketrans(SUB_CHARS, "0123456789+-nx")
+VULGAR = {"½": "1/2", "¼": "1/4", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅕": "1/5", "⅛": "1/8"}
+SAME = {"✕": "×", "✖": "×", "⨯": "×", "∗": "×", "⋅": "·", "∕": "/", "⁄": "/", "‐": "-", "‑": "-", "﹣": "-", "－": "-",
+        "⟶": "→", "➝": "→", "➔": "→", "⇄": "⇌", "⟹": "⇒", "∶": ":", "˚": "°", "º": "°", "∆": "Δ", "√": "√"}
+
+
+def canon(s: str) -> str:
+    """One spelling for every sign: superscripts become ^2, subscripts _2, Devanagari digits 0-9, odd dashes one dash."""
+    s = unicodedata.normalize("NFC", s).translate(DEV_DIGITS)
+
+    def sup(m):
+        t = m.group().translate(SUP)
+        return "^" + (t if re.fullmatch(r"-?\w+|\d*[+-]", t) else "(" + t + ")")
+    s = re.sub("[" + SUP_CHARS + "]+", sup, s)
+    s = re.sub("[" + SUB_CHARS + "]+", lambda m: "_" + m.group().translate(SUB), s)
+    s = re.sub(r"(\d)?([½¼¾⅓⅔⅕⅛])", lambda m: (m.group(1) + " " if m.group(1) else "") + VULGAR[m.group(2)], s)
+    s = unicodedata.normalize("NFKC", s)
+    s = re.sub(r"[\u00a0\u2000-\u200a\u202f]", " ", s).replace("\u200b", "")
+    for a, b in SAME.items():
+        s = s.replace(a, b)
+    return re.sub(r"(?<![A-Za-z0-9])[a-z0-9()]{2,12}(?![A-Za-z0-9])",
+                  lambda m: L.TYPED_FORMULAE.get(m.group(), m.group()), s)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Chemical formulae: found on the string before anything else, since "Ca(OH)2" has no spaces to split on.
+# ---------------------------------------------------------------------------------------------------------------
+_EL = r"[A-Z][a-z]?"
+_CNT = r"(?:_?\d+)?"
+_GROUP = rf"\((?:{_EL}{_CNT})+\){_CNT}|\[(?:{_EL}{_CNT})+\]{_CNT}"
+CHEM = re.compile(
+    rf"(?<![A-Za-z0-9_^.])(?P<coef>\d+)?(?P<body>(?:{_EL}{_CNT}|{_GROUP})+)"
+    rf"(?P<charge>\^\(?\d*[+\-−]\)?|[+\-−](?![A-Za-z0-9(=])(?=\s|$|[,.;)।]))?"
+    rf"(?P<state>\((?:s|l|g|aq)\))?(?![A-Za-z_])")
+_PART = re.compile(r"([(\[])|([)\]])(?:_?(\d+))?|([A-Z][a-z]?)(?:_?(\d+))?")
+WORDLIKE = {"He", "In", "As", "At", "Be", "No", "Am", "Es", "Os", "Ho", "Re", "Mo", "Co", "Na", "Pa", "Ra", "Ne", "Th"}
+
+
+def _chem_parts(body):
+    return [m.groups() for m in _PART.finditer(body)]
+
+
+def _chem_ok(m, ctx, arrow):
+    parts = _chem_parts(m.group("body"))
+    els = [p[3] for p in parts if p[3]]
+    if not els or any(e not in L.ELEMENTS for e in els):
+        return False
+    plain = m.group("body").replace("_", "")
+    counted = any(p[2] or p[4] for p in parts)
+    if any(p[0] for p in parts) or (m.group("charge") or "").startswith("^"):
+        return True
+    if len(els) >= 2:
+        if counted:
+            return True
+        if not plain.isupper():
+            return True
+        return ctx and plain in L.CAPS_FORMULAE
+    if counted:
+        return plain in L.SIMPLE_MOLECULES or ctx
+    if len(plain) == 2:
+        return ctx and (plain not in WORDLIKE or arrow or bool(m.group("coef")) or bool(m.group("charge")))
+    return arrow and ctx
+
+
+def _find_chem(s):
+    """start index -> match, for every formula in s that is really chemistry."""
+    arrow = bool(re.search(r"→|->|⇌", s))
+    low = s.lower()
+    cue = arrow or any(c in low for c in L.CHEM_CUES)
+    found = [m for m in CHEM.finditer(s)]
+    sure = [m for m in found if _chem_ok(m, False, False)]
+    ctx = cue or bool(sure)
+    return {m.start(): m for m in found if _chem_ok(m, ctx, arrow)}
+
+
+def _say_chem(m, w):
+    out = []
+    if m.group("coef"):
+        out.append(N.english(int(m.group("coef"))))
+    charge = m.group("charge") or ""
+    for op, cl, clc, el, elc in _chem_parts(m.group("body")):
+        if op:
+            out.append(",")
+        elif cl:
+            if clc:
+                out.append(w("whole") + " " + N.english(int(clc)))
+        else:
+            out.append(" ".join(L.LETTERS[c.lower()] for c in el))
+            if elc:
+                out.append(" ".join(N.english(int(c)) for c in elc) if charge and len(elc) > 1 else N.english(int(elc)))
+    if charge:
+        d = re.sub(r"\D", "", charge)
+        if d:
+            out.append(N.english(int(d)))
+        out.append(w("minus") if charge.rstrip(")")[-1] in "-−" else w("plus"))
+    if m.group("state"):
+        out.append(L.STATES[m.group("state").strip("()")])
+    return " ".join(out).replace(" ,", ",")
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Tokens
+# ---------------------------------------------------------------------------------------------------------------
+TOKEN = re.compile(r"""
+  (?P<num>\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d+)?|\d+\.\d+|(?<![\w.])\.\d+|\d+)
+ |(?P<dev>[\u0900-\u0963\u0966-\u097F\u200c\u200d]+)
+ |(?P<lat>[A-Za-z]+)
+ |(?P<grk>[\u0370-\u03FF])
+ |(?P<op><=|>=|!=|->|=>|\.\.\.|::|\+-|==|\S)
+""", re.X)
+
+
+class Tok:
+    __slots__ = ("k", "s", "sp", "nl", "m")
+
+    def __init__(self, k, s, sp, nl, m=None):
+        self.k, self.s, self.sp, self.nl, self.m = k, s, sp, nl, m
+
+    def __repr__(self):
+        return f"{self.k}:{self.s}"
+
+
+def tokens(s):
+    if any(c in s.lower() for c in L.CHEM_CUES):
+        s = re.sub(r"(?<![A-Za-z0-9])[a-z]{3,4}(?![A-Za-z0-9])", lambda m: L.TYPED_PLAIN.get(m.group(), m.group()), s)
+    chem = _find_chem(s)
+    out, i, sp, nl = [], 0, False, True
+    while i < len(s):
+        if s[i].isspace():
+            sp, nl, i = True, nl or s[i] == "\n", i + 1
+            continue
+        if i in chem:
+            m = chem[i]
+            out.append(Tok("chem", m.group(), sp, nl, m))
+            i = m.end()
+        else:
+            m = TOKEN.match(s, i)
+            out.append(Tok(m.lastgroup, m.group(), sp, nl))
+            i = m.end()
+        sp = nl = False
+    return out
+
+
+MATHOPS = set("+−×÷=^<>≤≥≠≈·*√±") | {"<=", ">=", "!=", "==", "+-"}
+END_CLAUSE = set(".?!।;\n")
+OPENERS, CLOSERS = "([{", ")]}"
+GLUE_LEFT = set(",.;:?!।)]}%'\"”’")
+EN_ORD = {"st", "nd", "rd", "th"}
+ORD_STEM = {1: "पहल", 2: "दूसर", 3: "तीसर", 4: "चौथ", 6: "छठ"}
+
+
+class _Step:
+    def __init__(self, text, style):
+        self.col = 1 if style == "shuddh" else 0
+        self.t = tokens(canon(text))
+        self.n = len(self.t)
+        self.out = []          # (text, space before?, made by a rule?)
+        self.pairs, self.close_say = {}, {}
+        stack = []
+        for i, t in enumerate(self.t):
+            if t.k == "op" and t.s in OPENERS:
+                stack.append(i)
+            elif t.k == "op" and t.s in CLOSERS and stack:
+                self.pairs[stack.pop()] = i
+        self.bars = 0
+        self.coord = 0
+        self.factorial = False
+
+    # -- small helpers
+    def w(self, key):
+        return L.WORDS[key][self.col]
+
+    def at(self, i):
+        return self.t[i] if 0 <= i < self.n else None
+
+    def op(self, i, chars):
+        t = self.at(i)
+        return bool(t) and t.k == "op" and t.s in chars
+
+    def say(self, text, glue=False):
+        if text:
+            self.out.append((text, not glue, True))
+
+    def copy(self, t):
+        prev_made = bool(self.out) and self.out[-1][2]
+        glue = (t.k == "op" and t.s in GLUE_LEFT) or (not t.sp and not prev_made and bool(self.out))
+        if t.k == "op" and t.s == "-" and not t.sp:
+            glue = True
+        if self.out and self.out[-1][0].endswith("-") and not t.sp:
+            glue = True
+        self.out.append((t.s, not glue, False))
+
+    def is_var(self, t, strict=True):
+        """A Latin token that stands for one or more variables in an expression."""
+        return bool(t) and t.k == "lat" and (len(t.s) == 1 or (len(t.s) <= 3 and (t.s.islower() or t.s.isupper())
+                                                              and t.s.lower() not in (L.STOPWORDS if strict else L.NEVER_VARS)))
+
+    def ends_operand(self, t):
+        return bool(t) and (t.k in ("num", "grk", "chem") or self.is_var(t) or (t.k == "op" and t.s in ")]}|!%°"))
+
+    def starts_operand(self, t):
+        return bool(t) and (t.k in ("num", "grk", "chem") or self.is_var(t) or (t.k == "op" and t.s in "([{√∛|-−"))
+
+    def in_equation(self, i):
+        """Is token i in a clause that has =, +, × or ÷ in it? Then a dash between numbers is a minus, not "to"."""
+        j = i
+        while j >= 0 and not (self.t[j].k == "op" and self.t[j].s in END_CLAUSE) and not (j < i and self.t[j + 1].nl):
+            j -= 1
+        j += 1
+        while j < self.n and not (self.t[j].k == "op" and self.t[j].s in END_CLAUSE) and not (j > i and self.t[j].nl):
+            t = self.t[j]
+            if t.k == "op" and t.s in "=+×÷−≠<>":
+                return True
+            if t.k == "lat" and t.s in "xX" and self.is_times(j):
+                return True
+            j += 1
+        return False
+
+    def is_times(self, i):
+        t, a, b = self.t[i], self.at(i - 1), self.at(i + 1)
+        if not (a and b and t.s in ("x", "X")):
+            return False
+        left = a.k == "num" or (a.k == "op" and a.s == ")")
+        right = b.k == "num" or (b.k == "op" and b.s == "(")
+        if left and right and t.sp == b.sp:
+            return True
+        one = lambda x: x.k == "num" or (x.k == "lat" and len(x.s) == 1 and x.s not in "xX")
+        return t.sp and b.sp and one(a) and one(b)      # l x b x h
+
+    def near(self, i, words, span=3):
+        for j in range(max(0, i - span), min(self.n, i + span + 1)):
+            if self.t[j].s in words or self.t[j].s.lower() in words:
+                return True
+        return False
+
+    # -- numbers
+    def int_at(self, i):
+        t = self.at(i)
+        return int(t.s.replace(",", "")) if t and t.k == "num" and t.s.replace(",", "").isdigit() else None
+
+    def number(self, i):
+        t = self.t[i]
+        a = self.int_at(i)
+        t1, t2, t3, t4 = self.at(i + 1), self.at(i + 2), self.at(i + 3), self.at(i + 4)
+        tight = lambda *ts: all(x and not x.sp for x in ts)
+        # 12/05/2024 and 12-05-2024
+        if a is not None and t4 and tight(t1, t2, t3, t4) and t1.k == "op" and t1.s in "/-" and t3.s == t1.s:
+            d, mth, y = a, self.int_at(i + 2), self.int_at(i + 4)
+            if mth and y is not None and 1 <= d <= 31 and 1 <= mth <= 12 and (len(t4.s) == 4 or (t1.s == "/" and len(t4.s) == 2)):
+                self.say(f"{N.cardinal(d)} {N.MONTHS[mth - 1]} {N.cardinal(y if y > 99 else 2000 + y)}")
+                return i + 5
+        # 10:30 बजे
+        if a is not None and t2 and tight(t1, t2) and t1.s == ":" and t2.k == "num" and len(t2.s) == 2 and a <= 24 \
+                and int(t2.s) < 60 and self.near(i, L.TIME_CUES, 4):
+            mins = int(t2.s)
+            self.say(N.cardinal(a) + (f" बजकर {N.cardinal(mins)} मिनट" if mins else ""))
+            j = i + 3
+            nxt = self.at(j)
+            if nxt and nxt.k == "dev" and nxt.s == "बजे" and mins:
+                j += 1
+            elif nxt and nxt.k == "lat" and nxt.s.lower() in ("am", "pm"):
+                self.say(" ".join(L.LETTERS[c] for c in nxt.s.lower()))
+                j += 1
+            return j
+        # 2 1/2
+        if a is not None and t4 is None or True:
+            b, c = self.int_at(i + 1), self.int_at(i + 3)
+            if a is not None and b is not None and c and t1.sp and self.op(i + 2, "/") and tight(t2, t3) and b < c \
+                    and not self.op(i + 4, "/"):
+                self.say(f"{N.cardinal(a)} सही {N.cardinal(b)} {self.w('over')} {N.cardinal(c)}")
+                return self.after_number(i + 4, False)
+        # 3/4
+        if a is not None and self.op(i + 1, "/") and tight(t1, t2) and self.int_at(i + 2) is not None \
+                and not (self.op(i + 3, "/") and not t3.sp):
+            self.say(f"{N.cardinal(a)} {self.w('over')} {N.cardinal(self.int_at(i + 2))}")
+            return self.after_number(i + 3, False)
+        # 2-3 दिन, 10–15%
+        b = self.int_at(i + 2)
+        if a is not None and b is not None and a < b and t1.k == "op" and t1.s in "-–" and not self.in_equation(i):
+            after = self.at(i + 3)
+            follows = after is None or after.k == "dev" or (after.k == "op" and after.s in "%°.,।)") \
+                or (after.k == "lat" and (after.s in L.UNITS or len(after.s) > 1))
+            before = self.at(i - 1)
+            if (t1.s == "–" or (tight(t1, t2) and follows)) and not (before and before.k == "op" and before.s in "-−("):
+                self.say(N.cardinal(a) + " से")
+                return i + 2
+        # 20-20 रुपये वाले: twenty each
+        if a is not None and b == a and t1.k == "op" and t1.s == "-" and tight(t1, t2) and not self.in_equation(i):
+            self.say(N.cardinal(a) + "-" + N.cardinal(a))
+            return i + 3
+        # सन् 1995
+        prev = self.at(i - 1)
+        if a is not None and len(t.s) == 4 and 1100 <= a <= 1999 and ((prev and prev.s in L.YEAR_BEFORE)
+                                                                     or (t1 and t1.k == "dev" and t1.s in ("ई", "ईस्वी"))):
+            self.say(N.year(a))
+            return i + 1
+        # 5वीं, 2nd
+        if a is not None and t1 and not t1.sp:
+            if t1.k == "lat" and t1.s in EN_ORD:
+                self.say(N.ordinal(a))
+                return i + 2
+            if t1.k == "dev" and a in ORD_STEM and t1.s[0] in "लरथठव":
+                tail = t1.s[1:] if t1.s[0] != "व" else t1.s[1:]
+                tail = {"ाँ": "ा", "ां": "ा", "ीं": "ी", "ें": "े"}.get(tail, tail)
+                self.say(ORD_STEM[a] + tail)
+                return i + 2
+            if t1.k == "dev" and t1.s in ("वीं", "वाँ", "वां", "वें", "वी", "वा"):
+                self.say(N.cardinal(a) + t1.s)
+                return i + 2
+        self.say(N.number(t.s))
+        # a ratio goes on: 2:3
+        if t2 and t1.s == ":" and t2.k == "num" and t1.sp == t2.sp:
+            self.say("अनुपात")
+            return i + 2
+        return self.after_number(i + 1, t.s in ("1", "1.0"))
+
+    def unit_atom(self, j):
+        """(said, said for many, next index) for the unit that starts at token j, or None."""
+        t = self.at(j)
+        if not t:
+            return None
+        if t.k == "grk" and t.s == "Ω":
+            return "ओम", None, j + 1
+        if t.k == "grk" and t.s == "μ" and self.at(j + 1) and not self.t[j + 1].sp and self.t[j + 1].s in ("m", "g", "s", "L", "l"):
+            return "माइक्रो" + L.UNITS[self.t[j + 1].s][0], None, j + 2
+        if t.k == "op" and t.s == "°":
+            nx = self.at(j + 1)
+            if nx and nx.k == "lat" and not nx.sp and nx.s in ("C", "F"):
+                return "डिग्री " + ("सेल्सियस" if nx.s == "C" else "फ़ारेनहाइट"), None, j + 2
+            return "डिग्री", None, j + 1
+        if t.k == "lat" and t.s in L.UNITS:
+            one, many, _ = L.UNITS[t.s]
+            return one, many, j + 1
+        return None
+
+    def unit_power(self, j, name):
+        """m^2, m2 -> वर्ग मीटर."""
+        if self.op(j, "^") and self.at(j + 1) and self.t[j + 1].s in ("2", "3"):
+            return ("वर्ग " if self.t[j + 1].s == "2" else "घन ") + name, j + 2
+        t = self.at(j)
+        nx = self.at(j + 1)
+        if t and t.k == "num" and not t.sp and t.s in ("2", "3") and not (nx and not nx.sp and nx.k in ("num", "lat")):
+            return ("वर्ग " if t.s == "2" else "घन ") + name, j + 1
+        return name, j
+
+    def unit(self, j, one):
+        """Words for the unit expression at j (km/h, m/s^2, °C) and the index after it; None if j is no unit."""
+        t = self.at(j)
+        got = self.unit_atom(j)
+        if not got:
+            return None
+        if t.k == "lat" and len(t.s) == 1 and t.s in L.LONE_UNITS:
+            nx = self.at(j + 1)
+            slash_unit = self.op(j + 1, "/") and self.unit_atom(j + 2)
+            if not t.sp and not slash_unit and nx and ((nx.k == "op" and nx.s in "+-−=^×*") or nx.k in ("lat", "num", "grk")):
+                return None
+            if t.s.isupper() and nx and nx.k == "op" and nx.s in "=+−×" and not slash_unit:
+                return None
+        name, many, j = got
+        if many and not one:
+            name = many
+        name, j = self.unit_power(j, name)
+        words = [name]
+        while self.op(j, "/") or (self.at(j) and self.t[j].k == "lat" and self.t[j].s == "per"):
+            nxt = self.unit_atom(j + 1)
+            if not nxt:
+                break
+            nm, j = self.unit_power(nxt[2], nxt[0])
+            words.append("प्रति " + nm)
+        return " ".join(words), j
+
+    def after_number(self, j, one):
+        if self.op(j, "%"):
+            self.say(self.w("percent"))
+            return j + 1
+        got = self.unit(j, one)
+        if got:
+            self.say(got[0])
+            return got[1]
+        return j
+
+    def money(self, j, word="रुपये", one="रुपया", small="पैसे"):
+        """The number at j as money; returns the index after it."""
+        if self.op(j, "."):
+            j += 1
+        t = self.at(j)
+        if not t or t.k != "num":
+            return None
+        s = t.s.replace(",", "")
+        whole, _, frac = s.partition(".")
+        said = N.cardinal(int(whole or 0)) + " " + (one if whole == "1" and not frac.strip("0") else word)
+        if frac.strip("0"):
+            said += " " + N.cardinal(int((frac + "0")[:2])) + " " + small
+        self.say(said)
+        return j + 1
+
+    # -- Latin words
+    def letters(self, s):
+        return " ".join(L.LETTERS[c] for c in s.lower() if c in L.LETTERS)
+
+    def math_side(self, i):
+        t, a, b = self.t[i], self.at(i - 1), self.at(i + 1)
+        if a and a.k == "num" and not t.sp:
+            return True
+        if b and b.k == "op" and b.s in "^_" and not b.sp:
+            return True
+        for x, far in ((a, self.at(i - 2)), (b, self.at(i + 2))):
+            if not x or x.k != "op":
+                continue
+            if x.s in MATHOPS:
+                return True
+            if x.s in "-/" and far and (far.k == "num" or (far.k == "lat" and len(far.s) <= 3)):
+                return True
+        return False
+
+    def latin(self, i):
+        t, a, b = self.t[i], self.at(i - 1), self.at(i + 1)
+        s = t.s
+        if s in ("Rs", "RS", "rs", "INR") and b:
+            j = self.money(i + 1)
+            if j:
+                return j
+        if s in ("x", "X") and self.is_times(i):
+            self.say(self.w("times"))
+            return i + 1
+        if s in L.FUNCTIONS and b and (b.k in ("num", "grk") or (b.k == "lat" and len(b.s) <= 2)
+                                       or (b.k == "op" and b.s in "(^_√")):
+            self.say(L.FUNCTIONS[s])
+            return i + 1
+        if s in L.ABBREVIATIONS:
+            self.say(self.letters(s))
+            return i + 1
+        if s in L.BARE_UNITS or (s in L.UNITS and len(s) > 1 and self.op(i + 1, "/") and self.unit_atom(i + 2)):
+            plain_side = lambda x: x is None or x.k == "dev" or (x.k == "op" and x.s in "(),.।:;/")
+            if plain_side(a) and plain_side(b):
+                got = self.unit(i, True)
+                if got:
+                    self.say(got[0])
+                    return got[1]
+        if len(s) == 1:
+            wordy = lambda x: bool(x) and x.k == "lat" and len(x.s) >= 2
+            if s in ("a", "A", "I") and not self.math_side(i) and (wordy(b) if s != "I" else (wordy(a) or wordy(b))) \
+                    and not (a and a.s.lower() in L.GEOMETRY_CUES + ["option", "section", "part", "set", "class"]):
+                self.copy(t)
+                return i + 1
+            self.say(L.LETTERS[s.lower()])
+            if b and not b.sp and b.s == "(" and i + 1 in self.pairs and s in "fghFGP":
+                inner = self.t[i + 2:self.pairs[i + 1]]
+                if 1 <= len(inner) <= 3 and all(x.k in ("num", "grk") or (x.k == "lat" and len(x.s) == 1) or x.s in ",-" for x in inner):
+                    self.say("ऑफ़")
+                    self.close_say[self.pairs[i + 1]] = ""
+                    return i + 2
+            return i + 1
+        cue = a and (a.s in L.GEOMETRY_CUES or a.s.lower() in L.GEOMETRY_CUES or (a.k == "op" and a.s in "∠△Δ∥⊥≅~"))
+        delta = a and a.k == "grk" and a.s == "Δ"
+        stuck = (a and a.k == "num" and not t.sp) or (b and b.k == "op" and b.s == "^" and not b.sp) \
+            or (a and a.k == "op" and a.s in MATHOPS) or (b and b.k == "op" and b.s in MATHOPS)
+        if (self.is_var(t, strict=not stuck) and self.math_side(i)) or (s.isupper() and len(s) <= 4 and (cue or delta)):
+            self.say(self.letters(s))
+            return i + 1
+        self.copy(t)
+        return i + 1
+
+    # -- signs
+    def power(self, i):
+        b, c = self.at(i + 1), self.at(i + 2)
+        if b and b.k == "num" and b.s in ("2", "3"):
+            self.say(self.w("square") if b.s == "2" else self.w("cube"))
+            return i + 2
+        self.say(self.w("power"))
+        if b and b.k == "op" and b.s in "-−" and c and (c.k == "num" or c.k == "lat"):
+            self.say(self.w("minus"))
+            return i + 2
+        if b and b.k == "op" and b.s == "(" and i + 1 in self.pairs:
+            self.say(",", glue=True)
+            self.close_say[self.pairs[i + 1]] = ","
+            return i + 2
+        return i + 1
+
+    def open(self, i):
+        close = self.pairs.get(i)
+        a = self.at(i - 1)
+        if a and a.k == "op" and a.s in CLOSERS and not self.t[i].sp and self.close_say.get(i - 1, "x") != "coord":
+            self.say(self.w("times"))      # (a + b)(a − b)
+        if close is None:
+            self.say(",", glue=True)
+            return i + 1
+        inner = self.t[i + 1:close]
+        after = self.at(close + 1)
+        mathy = bool(inner) and all(
+            x.k in ("num", "grk", "chem") or (x.k == "lat" and (self.is_var(x) or x.s in L.FUNCTIONS or x.s in L.UNITS))
+            or (x.k == "op" and (x.s in MATHOPS or x.s in "-/,|!%°_()[]{}:")) for x in inner)
+        has_op = any(x.k == "op" and (x.s in MATHOPS or x.s in "-/") for x in inner) \
+            or any(x.k == "lat" and x.s in "xX" and self.is_times(i + 1 + k) for k, x in enumerate(inner))
+        if a and a.k == "lat" and a.s in L.FUNCTIONS and mathy:
+            self.close_say[close] = ","
+        elif a and a.k == "op" and a.s in "√∛":
+            self.say(self.w("inside"))
+            self.close_say[close] = ","
+        elif mathy and after and after.k == "op" and after.s == "^":
+            self.say(",", glue=True)
+            self.close_say[close] = ", " + self.w("whole")
+        elif mathy and len(inner) <= 3 and not has_op and not any(x.s == "," for x in inner) \
+                or (mathy and len(inner) == 2 and inner[0].s in "-−" and inner[1].k == "num"):
+            # (a), (2), (-3): nothing to group
+            if not (a and self.ends_operand(a)) and not (after and self.starts_operand(after)) and not (a and a.k == "op" and a.s in MATHOPS) \
+                    and not (after and after.k == "op" and after.s in MATHOPS):
+                self.say(",", glue=True)
+                self.close_say[close] = ","
+            else:
+                self.close_say[close] = ""
+        elif mathy and any(x.s == "," for x in inner) and not has_op_outside(inner) and not (a and a.k == "lat" and len(a.s) > 1 and a.s not in L.FUNCTIONS and False):
+            self.coord += 1
+            self.close_say[close] = "coord"
+        elif mathy and (has_op or (a and self.ends_operand(a)) or (after and self.starts_operand(after))):
+            self.say(",", glue=True)
+            self.say(self.w("open"))
+            self.close_say[close] = self.w("close") + ","
+        else:
+            self.say(",", glue=True)
+            self.close_say[close] = ","
+        return i + 1
+
+    def close(self, i):
+        said = self.close_say.get(i)
+        if said == "coord":
+            self.coord -= 1
+        elif said is None:
+            self.say(",", glue=True)
+        elif said.startswith(","):
+            self.say(",", glue=True)
+            self.say(said[1:].strip())
+        elif said.endswith(","):
+            self.say(said[:-1].strip())
+            self.say(",", glue=True)
+        else:
+            self.say(said)
+        return i + 1
+
+    def dash(self, i):
+        t, a, b = self.t[i], self.at(i - 1), self.at(i + 1)
+        if t.s == "−":
+            self.say(self.w("minus"))
+            return i + 1
+        left = self.ends_operand(a) and not (a.k == "lat" and not self.is_var(a))
+        right = self.starts_operand(b) and not (b.k == "op" and b.s in "-−")
+        if t.s == "-" and right and b.k != "op" or (t.s == "-" and right and b.s in "(√"):
+            unary = a is None or t.nl or (a.k == "op" and (a.s in MATHOPS or a.s in "(,:[{/")) \
+                or (a.k in ("dev", "lat") and not left) or (a.k == "dev")
+            if unary and not b.sp:
+                if t.nl and b.k != "num":
+                    return i + 1      # a list bullet
+                if b.k == "num" or (b.k == "lat" and len(b.s) == 1) or b.k == "grk" or b.k == "op":
+                    self.say(self.w("minus"))
+                    return i + 1
+            if left and (a.k != "lat" or len(a.s) == 1 or self.math_side(i - 1)) \
+                    and (b.k != "lat" or len(b.s) == 1 or self.is_var(b) and (t.sp or self.math_side(i + 1) or a.k == "num")):
+                if not (a.k == "lat" and b.k == "lat" and not t.sp and not b.sp and len(a.s) + len(b.s) > 2):
+                    self.say(self.w("minus"))
+                    return i + 1
+        if t.s in "–—" or (t.sp and b and b.sp):
+            if t.nl:
+                return i + 1
+            self.say(",", glue=True)
+            return i + 1
+        self.copy(t)
+        return i + 1
+
+    def slash(self, i):
+        t, a, b = self.t[i], self.at(i - 1), self.at(i + 1)
+        if self.ends_operand(a) and self.starts_operand(b) and (a.k != "lat" or len(a.s) <= 3) and (b.k != "lat" or len(b.s) <= 3):
+            spaced = t.sp and b.sp
+            self.say(self.w("divide") if spaced else self.w("over"))
+            return i + 1
+        if self.in_equation(i):
+            self.say(self.w("divide") if t.sp and b and b.sp and a and a.k == "num" else self.w("over"))
+        else:
+            self.say("या")
+        return i + 1
+
+    def sign(self, i):
+        t, a, b = self.t[i], self.at(i - 1), self.at(i + 1)
+        s = t.s
+        if s in OPENERS:
+            return self.open(i)
+        if s in CLOSERS:
+            return self.close(i)
+        if s in "-−–—":
+            return self.dash(i)
+        if s == "+":
+            self.say(self.w("plus"))
+        elif s in ("=", "=="):
+            n_words = 0
+            for text, _, made in reversed(self.out):
+                if text[-1:] in ",.?!।;:" or text == self.w("equals"):
+                    break
+                n_words += len(text.split()) if made else 0
+            if n_words >= 4:
+                self.say(",", glue=True)
+            self.say(self.w("equals"))
+        elif s == "×" or (s in "*·" and self.ends_operand(a) and self.starts_operand(b)):
+            self.say(self.w("times"))
+        elif s == "÷":
+            self.say(self.w("divide"))
+        elif s == "/":
+            return self.slash(i)
+        elif s == "^":
+            return self.power(i)
+        elif s == "_":
+            if b and not b.sp and b.k == "num":
+                self.say(("बेस " if a and a.s == "log" else "") + N.english(int(b.s)) if b.s.isdigit() else N.number(b.s))
+                return i + 2
+            if b and not b.sp and b.k == "lat" and len(b.s) <= 2:
+                self.say(self.letters(b.s))
+                return i + 2
+        elif s in "√∛":
+            self.say(self.w("sqrt") if s == "√" else self.w("cbrt"))
+        elif s == "|":
+            later = any(x.k == "op" and x.s == "|" for x in self.t[i + 1:i + 12])
+            if self.bars % 2 == 0 and later and self.starts_operand(b):
+                self.say("मॉड")
+                self.bars += 1
+            elif self.bars % 2:
+                self.say(",", glue=True)
+                self.bars += 1
+            else:
+                self.copy(t)
+        elif s == "!":
+            mathy_next = b and b.k == "op" and (b.s in MATHOPS or b.s in "/)-")
+            if a and not t.sp and (a.k == "num" or (a.k == "lat" and len(a.s) == 1)) and (mathy_next or self.factorial):
+                self.say("फ़ैक्टोरियल")     # 5! = 120 and n!/r!, but not "7 × 6 = 42!"
+                self.factorial = True
+            else:
+                self.copy(t)
+        elif s == "%":
+            self.say(self.w("percent"))
+        elif s == "°":
+            got = self.unit(i, False)
+            self.say(got[0])
+            return got[1]
+        elif s == "₹" or s == "$":
+            j = self.money(i + 1) if s == "₹" else self.money(i + 1, "डॉलर", "डॉलर", "सेंट")
+            if j:
+                return j
+        elif s == "<" or s == ">":
+            if self.ends_operand(a) and self.starts_operand(b):
+                self.say(self.w("less") if s == "<" else self.w("greater"))
+        elif s in ("→", "->"):
+            chem = (a and a.k == "chem") or (b and b.k == "chem")
+            limit = a and a.k in ("lat", "grk") and b and (b.k == "num" or b.s == "∞")
+            self.say("देता है" if chem else "टेंड्स टू" if limit else "तो")
+        elif s == "⇌":
+            self.say("रिवर्सिबल")
+        elif s == "↑" or s == "↓":
+            pass
+        elif s == ":":
+            if a and b and self.is_var(a) and self.is_var(b) and len(a.s) == 1 and len(b.s) == 1 and t.sp == b.sp:
+                self.say("अनुपात")
+            else:
+                self.copy(t)
+        elif s == "::":
+            self.say(self.w("equals"))
+        elif s == "...":
+            if a and a.s == ",":
+                self.say("इत्यादि")       # 1, 2, 3, ...
+            else:
+                self.say(",", glue=True)
+        elif s == "," and self.coord:
+            self.say("कॉमा")
+        elif s in L.SYMBOLS:
+            self.say(L.SYMBOLS[s])
+        else:
+            self.copy(t)
+        return i + 1
+
+    def run(self):
+        i = 0
+        while i < self.n:
+            t = self.t[i]
+            if t.k == "num":
+                i = self.number(i)
+            elif t.k == "chem":
+                self.say(_say_chem(t.m, self.w))
+                i += 1
+            elif t.k == "lat":
+                i = self.latin(i)
+            elif t.k == "grk":
+                got = self.unit(i, False) if t.s == "Ω" and self.at(i - 1) and self.t[i - 1].k == "num" else None
+                self.say(got[0] if got else L.GREEK.get(t.s, (t.s,))[0])
+                i += 1
+            elif t.k == "dev":
+                b = self.at(i + 1)
+                if t.s in ("रु", "रू") and b:
+                    j = self.money(i + 1)
+                    if j:
+                        i = j
+                        continue
+                    self.say("रुपये")
+                    i += 2 if self.op(i + 1, ".") else 1
+                    continue
+                self.copy(t)
+                i += 1
+            else:
+                i = self.sign(i)
+        return self.text()
+
+    def text(self):
+        s = ""
+        for text, space, _ in self.out:
+            s += (" " if space and s else "") + text
+        s = re.sub(r"\s+", " ", s)
+        s = re.sub(r"\s+([,.;?!।])", r"\1", s)
+        s = re.sub(r",(?:\s*,)+", ",", s)
+        s = re.sub(r",\s*([.;?!।])", r"\1", s)
+        s = re.sub(r"([.;?!।:])\s*,", r"\1", s)
+        return s.strip(" ,")
+
+
+def has_op_outside(inner):
+    """Operators in a comma list that are not just signs of its numbers: (2, -3) is a point, (a + b, c) is not."""
+    for k, x in enumerate(inner):
+        if x.k == "op" and x.s in MATHOPS:
+            return True
+        if x.k == "op" and x.s in "-/" and k and inner[k - 1].s != ",":
+            return True
+    return False
+
+
+def normalize(text: str, style: str = "classroom") -> str:
+    """Notation in text -> speakable Hindi. Line breaks are kept."""
+    return "\n".join(_Step(line, style).run() if line.strip() else line for line in text.split("\n"))
+
+
+def pieces(text: str, style: str = "classroom"):
+    """What the step did, piece by piece: [(text, made_by_a_rule), ...]. Neighbouring pieces of one kind are joined."""
+    out = []
+    for line in text.split("\n"):
+        step = _Step(line, style)
+        step.run()
+        for piece, _, made in step.out:
+            if piece in ",":
+                continue
+            if out and out[-1][1] == made:
+                out[-1] = (out[-1][0] + " " + piece, made)
+            else:
+                out.append((piece, made))
+    return out

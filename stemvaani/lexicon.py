@@ -1,0 +1,96 @@
+"""The tables: letters, Greek, symbols, units, elements. Data only, shared by the text step (normalize.py)
+and by the listener that scores what a recogniser heard (listen.py)."""
+
+LETTERS = dict(a="ए", b="बी", c="सी", d="डी", e="ई", f="एफ़", g="जी", h="एच", i="आई", j="जे", k="के", l="एल", m="एम",
+               n="एन", o="ओ", p="पी", q="क्यू", r="आर", s="एस", t="टी", u="यू", v="वी", w="डब्ल्यू", x="एक्स", y="वाई",
+               z="ज़ेड")
+
+# char -> (said, meaning token)
+GREEK = {"π": ("पाई", "pi"), "θ": ("थीटा", "theta"), "α": ("अल्फ़ा", "alpha"), "β": ("बीटा", "beta"),
+         "γ": ("गामा", "gamma"), "δ": ("डेल्टा", "delta"), "Δ": ("डेल्टा", "delta"), "λ": ("लैम्डा", "lambda"),
+         "μ": ("म्यू", "mu"), "σ": ("सिग्मा", "sigma"), "Σ": ("सिग्मा", "sigma"), "ω": ("ओमेगा", "omega"),
+         "Ω": ("ओमेगा", "omega"), "φ": ("फ़ाई", "phi"), "ϕ": ("फ़ाई", "phi"), "ρ": ("रो", "rho"),
+         "ε": ("एप्सिलॉन", "epsilon"), "τ": ("टाऊ", "tau"), "η": ("ईटा", "eta"), "ν": ("न्यू", "nu")}
+
+# style -> word.  classroom: what a Hindi-medium maths teacher says; shuddh: the textbook's Hindi terms.
+WORDS = {
+    "plus": ("प्लस", "धन"), "minus": ("माइनस", "ऋण"), "times": ("गुणा", "गुणा"), "divide": ("भाग", "भाग"),
+    "equals": ("बराबर", "बराबर"), "square": ("स्क्वेयर", "का वर्ग"), "cube": ("क्यूब", "का घन"),
+    "power": ("की घात", "की घात"), "sqrt": ("रूट", "वर्गमूल"), "cbrt": ("क्यूब रूट", "घनमूल"),
+    "percent": ("प्रतिशत", "प्रतिशत"), "whole": ("होल", "पूरे"), "open": ("ब्रैकेट में", "कोष्ठक में"),
+    "close": ("ब्रैकेट बंद", "कोष्ठक बंद"), "over": ("बटा", "बटा"), "less": ("लेस दैन", "लेस दैन"),
+    "greater": ("ग्रेटर दैन", "ग्रेटर दैन"), "inside": ("के अंदर", "के अंदर"),
+}
+
+# symbol -> said (same in both styles)
+SYMBOLS = {
+    "≠": "बराबर नहीं", "≈": "लगभग बराबर", "≤": "लेस दैन या बराबर", "≥": "ग्रेटर दैन या बराबर", "<=": "लेस दैन या बराबर",
+    ">=": "ग्रेटर दैन या बराबर", "!=": "बराबर नहीं", "∞": "अनंत", "∴": "इसलिए", "∵": "क्योंकि", "⇒": "इसलिए", "=>": "इसलिए",
+    "∠": "कोण", "△": "त्रिभुज", "∆": "त्रिभुज", "∥": "समांतर", "⊥": "लंब", "≅": "सर्वांगसम", "∈": "बिलॉन्ग्स टू",
+    "∪": "यूनियन", "∩": "इंटरसेक्शन", "⊂": "सबसेट", "∑": "समेशन", "∫": "इंटीग्रल", "∝": "समानुपाती", "∂": "डेल",
+    "±": "प्लस माइनस", "+-": "प्लस माइनस", "⇌": "रिवर्सिबल", "&": "और", "@": "एट", "#": "नंबर",
+}
+
+# unit symbol (as written, case matters) -> (said, said when more than one, meaning token)
+UNITS = {
+    "km": ("किलोमीटर", None, "km"), "m": ("मीटर", None, "m"), "cm": ("सेंटीमीटर", None, "cm"),
+    "mm": ("मिलीमीटर", None, "mm"), "nm": ("नैनोमीटर", None, "nm"), "kg": ("किलोग्राम", None, "kg"),
+    "g": ("ग्राम", None, "g"), "gm": ("ग्राम", None, "g"), "mg": ("मिलीग्राम", None, "mg"),
+    "l": ("लीटर", None, "l"), "L": ("लीटर", None, "l"), "ml": ("मिलीलीटर", None, "ml"),
+    "mL": ("मिलीलीटर", None, "ml"), "kl": ("किलोलीटर", None, "kl"), "kL": ("किलोलीटर", None, "kl"),
+    "s": ("सेकंड", None, "s"), "sec": ("सेकंड", None, "s"), "min": ("मिनट", None, "min"),
+    "h": ("घंटा", "घंटे", "h"), "hr": ("घंटा", "घंटे", "h"), "hrs": ("घंटा", "घंटे", "h"),
+    "N": ("न्यूटन", None, "newton"), "J": ("जूल", None, "joule"), "kJ": ("किलोजूल", None, "kj"),
+    "W": ("वाट", None, "watt"), "kW": ("किलोवाट", None, "kw"), "MW": ("मेगावाट", None, "megawatt"),
+    "kWh": ("किलोवाट घंटा", None, "kwh"), "V": ("वोल्ट", None, "volt"), "kV": ("किलोवोल्ट", None, "kv"),
+    "A": ("एम्पियर", None, "ampere"), "mA": ("मिलीएम्पियर", None, "ma"), "Ω": ("ओम", None, "ohm"),
+    "Hz": ("हर्ट्ज़", None, "hz"), "kHz": ("किलोहर्ट्ज़", None, "khz"), "Pa": ("पास्कल", None, "pascal"),
+    "kPa": ("किलोपास्कल", None, "kpa"), "K": ("केल्विन", None, "kelvin"), "mol": ("मोल", None, "mol"),
+    "cal": ("कैलोरी", None, "cal"), "kcal": ("किलोकैलोरी", None, "kcal"), "C": ("कूलॉम", None, "coulomb"),
+    "M": ("मोलर", None, "molar"), "atm": ("एटमॉस्फ़ियर", None, "atm"), "eV": ("इलेक्ट्रॉन वोल्ट", None, "ev"),
+    "dB": ("डेसिबल", None, "db"), "ha": ("हेक्टेयर", None, "ha"), "ft": ("फ़ुट", None, "ft"),
+    "inch": ("इंच", None, "inch"), "kmph": ("किलोमीटर प्रति घंटा", None, "km per h"),
+    "GB": ("जी बी", None, "g b"), "MB": ("एम बी", None, "m b"), "KB": ("के बी", None, "k b"),
+    "cc": ("सी सी", None, "c c"),
+}
+# a lone letter is a unit only when the number and the text around it say so (5 m is five metres, 5m + 3 is algebra)
+LONE_UNITS = set("mgslLhNJWVAKCM")
+# these may be read as units even with no number in front: "दूरी (km में)"
+BARE_UNITS = {"km", "cm", "mm", "kg", "mg", "ml", "mL", "kmph", "kWh", "Hz"}
+
+FUNCTIONS = {"sin": "साइन", "cos": "कॉस", "tan": "टैन", "cot": "कॉट", "sec": "सेक", "cosec": "कोसेक", "csc": "कोसेक",
+             "log": "लॉग", "ln": "एल एन", "lim": "लिमिट"}
+
+# read letter by letter wherever they stand
+ABBREVIATIONS = {"HCF", "LCM", "SI", "CGS", "MKS", "DNA", "RNA", "ATP", "LED", "AC", "DC", "CP", "SP", "MP", "LHS",
+                 "RHS", "GST", "EMI", "LPG", "CNG", "PVC", "UV", "pH", "CBSE", "NCERT", "MCQ", "GK", "BMI", "AB", "CD"}
+
+ELEMENTS = set("""H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb
+Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir
+Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr""".split())
+# all-capital formulae with no digit: read as chemistry only next to other chemistry
+CAPS_FORMULAE = {"CO", "NO", "KOH", "HF", "HI", "HCN", "KI", "CN", "OH", "NH", "CH", "CS", "KF", "HS"}
+# one element and a count, safe anywhere
+SIMPLE_MOLECULES = {"H2", "O2", "N2", "F2", "I2", "O3", "P4", "S8", "Cl2", "Br2"}
+# formulae pupils type in small letters: "h2so4 ka formula"
+TYPED_FORMULAE = {f.lower(): f for f in """H2O CO2 H2SO4 HCl NaCl NaOH O2 H2 N2 CH4 NH3 CaCO3 HNO3 C6H12O6 H2O2 SO2
+NO2 CaO MgO KOH Na2CO3 NaHCO3 CuSO4 ZnSO4 FeSO4 AgNO3 KMnO4 C2H5OH CH3COOH Fe2O3 Al2O3 H3PO4 CaCl2 MgCl2 KCl ZnO CuO
+SO3 N2O O3 Cl2 C2H6 C2H4 C2H2 C3H8 CaSO4 BaSO4 PbO Ca(OH)2 Mg(OH)2""".split() if any(ch.isdigit() for ch in f)}
+# small-letter formulae with no digit: only next to a chemistry word
+TYPED_PLAIN = {f.lower(): f for f in "NaCl HCl NaOH MgO CaO KOH KCl ZnO CuO HBr AgCl FeS".split()}
+# words that are never variables, even next to an = or a +
+NEVER_VARS = set("kya hai ho to so or and the is if ya aur ka ki ke ko se na ans not are for".split())
+CHEM_CUES = """गैस अम्ल क्षार लवण ऑक्साइड सूत्र अणु यौगिक तत्व अभिक्रिया रासायनिक परमाणु आयन धातु अधातु विलयन एसिड
+gas acid base salt oxide formula molecule compound element reaction chemical atom ion metal solution carbon oxygen
+hydrogen nitrogen sodium chlorine""".split()
+STATES = {"s": "ठोस", "l": "द्रव", "g": "गैस", "aq": "जलीय"}
+
+GEOMETRY_CUES = """त्रिभुज कोण रेखा रेखाखंड भुजा भुजाएँ बिंदु चतुर्भुज आयत समांतर किरण जीवा व्यास त्रिज्या वृत्त triangle angle line
+side point segment ray chord rectangle square parallelogram""".split()
+TIME_CUES = "बजे बजकर सुबह शाम रात दोपहर समय घड़ी am pm AM PM a.m. p.m. time".split()
+YEAR_BEFORE = {"सन्", "सन", "वर्ष", "साल", "ईस्वी", "year"}
+# short Latin words that are words, not products of variables
+STOPWORDS = set("""is if of or in on at to by an as be do go he me my no so up us we the and for are but not you all
+can was one two ka ki ke ko se hai aur ya ho par kya ye yeh wo jo na bhi tak ek das ab kab jab tab hi tha thi the kar
+ke aap hum tum mai main isi usi yah vah has had its it let then when what find solve given put get add sum new now
+how why who am pm sq ans eg ie vs etc no yes ok max say set see try use via""".split())
