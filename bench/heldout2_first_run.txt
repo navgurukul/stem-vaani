@@ -1,0 +1,15 @@
+                                    stem-vaani
+group            n    meaning kepttoken errors
+all            150           88.7%        3.6%
+alg             17          100.0%        0.0%
+arith           17           94.1%        4.6%
+chem            16           93.8%        5.7%
+frac            17          100.0%        0.0%
+geo             17           76.5%        3.6%
+hard            17           76.5%       13.2%
+phys            16           81.2%        3.3%
+sent            16           87.5%        4.1%
+unit            17           88.2%        3.2%
+kind:clean      85           95.3%        0.9%
+kind:hard       25           76.0%       11.9%
+kind:noisy      40           82.5%        5.9%
