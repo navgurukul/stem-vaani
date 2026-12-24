@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blind listening test</title>
+<meta name="claude:search" content="A blind listening test: play each voice clip and rate it on a few 1 to 5 scales, such as how natural and how clear it sounds. Clips have neutral names and come in a shuffled order, so the rater cannot tell which model made which. Ratings save as you go and each rater sees only their own.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e9ecf5);--soft:light-dark(#eef2ff,#141a30);--line:light-dark(#c9d2f0,#2a3358);--blue:#1240e0;--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--blue);color:var(--on);padding:22px 16px 18px}
+header div,main{max-width:820px;margin:0 auto}
+h1{font:600 clamp(28px,5vw,42px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+header p{margin:0;max-width:66ch}
+#bar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+#bar div{max-width:820px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+#meter{flex:1 1 200px;height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+#meter i{display:block;height:100%;width:0;background:var(--blue)}
+main{padding:8px 16px 60px}
+.how{background:var(--soft);padding:12px 16px;margin:16px 0;border-radius:6px}
+.how ul{margin:6px 0 0;padding-left:20px}
+.clip{border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:14px 0}
+.clip.done{border-color:var(--blue)}
+.top{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.text{font-size:18px;margin:8px 0 10px}
+audio{width:100%}
+.q{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0}
+.q b{flex:0 0 140px;font-weight:600}
+.q button{width:44px;height:44px;font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+.q button[aria-pressed=true]{background:var(--blue);color:var(--on);border-color:var(--blue)}
+.q button:focus-visible,textarea:focus-visible,#copy:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+.q small{flex-basis:100%;opacity:.75}
+textarea{width:100%;min-height:44px;font:16px Inter,sans-serif;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#status{font-size:14px}
+#owner{border-top:2px solid var(--blue);margin-top:30px;padding-top:10px}
+#owner table{border-collapse:collapse;width:100%}#owner td,#owner th{text-align:left;padding:6px;border-bottom:1px solid var(--line)}
+#copy{font:inherit;padding:10px 16px;min-height:44px;background:var(--blue);color:var(--on);border:0;border-radius:6px;cursor:pointer}
+.warn{background:#fff3c4;color:#111;padding:10px 14px;border-radius:6px}
+</style>
+</head>
+<body>
+<header><div><h1 id="title">Blind listening test</h1><p id="intro">Loading the clips…</p></div></header>
+<div id="bar"><div><div id="meter"><i></i></div><span id="count">0 rated</span><span id="status"></span></div></div>
+<main>
+<div class="how">Use headphones. Play each clip, then rate what you hear, not what you expect. The clips have neutral names and a
+shuffled order, so you can't tell which voice made which: that is the point. Your marks save as you go, and only you see
+them. Rate on your own, without looking at anyone else's marks.<ul id="scales"></ul></div>
+<div id="list"></div>
+<section id="owner" hidden><h2>Results so far (owner and editors only)</h2><div id="who"></div>
+<p><button id="copy" type="button">Copy all ratings as CSV</button> <span id="copied"></span></p></section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let kit = null, mine = {}, uid = null, db = null, ref = null, loaded = false, saving = Promise.resolve();
+let order = [];
+
+function shuffled(ids, seed) {
+  // Each rater gets their own fixed order, so no clip is always heard first or after the same neighbour.
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const a = ids.slice();
+  for (let i = a.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// A question with "when" is asked only on clips that carry that tag (e.g. a mixed-language question on mixed lines).
+const asks = (q, c) => !q.when || c[q.when];
+function complete(id) { const r = mine[id] || {}, c = kit.clips.find(x => x.id === id); return kit.questions.every(q => q.optional || !asks(q, c) || r[q.key]); }
+
+function tick() {
+  const n = kit.clips.filter(c => complete(c.id)).length;
+  $('count').textContent = `${n} of ${kit.clips.length} rated`;
+  $('meter').firstElementChild.style.width = (100 * n / kit.clips.length) + '%';
+  for (const c of kit.clips) document.getElementById('clip-' + c.id)?.classList.toggle('done', complete(c.id));
+}
+
+function draw() {
+  const byId = Object.fromEntries(kit.clips.map(c => [c.id, c]));
+  $('list').innerHTML = order.map((id, i) => {
+    const c = byId[id], r = mine[id] || {};
+    const qs = kit.questions.filter(q => asks(q, c)).map(q => `<div class="q" role="group" aria-label="${esc(q.label)}"><b>${esc(q.label)}</b>` +
+      [1, 2, 3, 4, 5].map(v => `<button type="button" data-c="${esc(id)}" data-k="${esc(q.key)}" data-v="${v}" aria-pressed="${r[q.key] === v}">${v}</button>`).join('') +
+      `<small>1 = ${esc(q.low)}, 5 = ${esc(q.high)}</small></div>`).join('');
+    return `<div class="clip" id="clip-${esc(id)}"><div class="top"><span>${i + 1} of ${order.length}</span><span>${esc(id)}</span></div>
+      <audio controls preload="none" src="clips/${encodeURIComponent(id)}.wav"></audio>
+      ${c.text ? `<div class="text">${esc(c.text)}</div>` : ''}${qs}
+      <textarea id="note-${esc(id)}" data-c="${esc(id)}" placeholder="Anything you noticed (optional): a glitch, a wrong word, a strange pause">${esc(r.note || '')}</textarea></div>`;
+  }).join('');
+  tick();
+}
+
+function save() {
+  if (!ref) { $('status').textContent = 'Not saved: open this page signed in to Claude.'; return; }
+  if (!loaded) { later(); return; } // never overwrite saved marks before they have loaded
+  $('status').textContent = 'Saving…';
+  const data = {clips: mine, done: kit.clips.filter(c => complete(c.id)).length, kit: kit.name || '', updated: new Date().toString()};
+  saving = saving.then(() => ref.set(data)).then(() => { $('status').textContent = 'Saved'; },
+    e => { $('status').textContent = 'Could not save: ' + (e?.message || e) + '. Your marks stay on this screen; try again.'; });
+}
+
+let timer = null;
+const later = () => { clearTimeout(timer); timer = setTimeout(save, 600); };
+
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  const id = b.dataset.c, k = b.dataset.k, v = +b.dataset.v;
+  (mine[id] = mine[id] || {})[k] = v;
+  for (const x of b.parentElement.querySelectorAll('button')) x.setAttribute('aria-pressed', String(+x.dataset.v === v));
+  tick(); later();
+});
+$('list').addEventListener('input', e => {
+  const t = e.target; if (t.tagName !== 'TEXTAREA') return;
+  (mine[t.dataset.c] = mine[t.dataset.c] || {}).note = t.value; later();
+});
+// Only one clip plays at a time.
+document.addEventListener('play', e => { for (const a of document.querySelectorAll('audio')) if (a !== e.target) a.pause(); }, true);
+
+async function ownerView(user) {
+  if (!(await user?.canEdit())) return;
+  $('owner').hidden = false;
+  const snap = await db.collection('ratings').get();
+  const docs = snap.docs.map(d => ({id: d.id, ...d.data()}));
+  const ps = await user.profiles(docs.map(d => d.id));
+  $('who').innerHTML = docs.length ? `<table><tr><th>Rater</th><th>Clips rated</th><th>Last saved</th></tr>` +
+    docs.map(d => `<tr><td>${esc(ps[d.id]?.name || 'Someone')}</td><td>${esc(d.done)} of ${kit.clips.length}</td><td>${esc(d.updated)}</td></tr>`).join('') + '</table>'
+    : '<p>No ratings yet.</p>';
+  $('copy').onclick = async () => {
+    const keys = kit.questions.map(q => q.key);
+    const q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+    const rows = [['rater', 'clip', ...keys, 'note']];
+    for (const d of docs) for (const c of kit.clips) { const r = d.clips?.[c.id] || {}; rows.push([ps[d.id]?.name || d.id, c.id, ...keys.map(k => r[k]), r.note]); }
+    try { await navigator.clipboard.writeText(rows.map(r => r.map(q).join(',')).join('\n')); $('copied').textContent = 'Copied.'; }
+    catch (e) { $('copied').textContent = 'Copy was refused by the browser.'; }
+  };
+}
+
+async function start() {
+  try { kit = await (await fetch('kit.json')).json(); }
+  catch (e) { $('intro').textContent = 'The clip list (kit.json) did not load.'; return; }
+  $('title').textContent = kit.title || 'Blind listening test';
+  $('intro').textContent = kit.intro || `${kit.clips.length} clips, about ${Math.ceil(kit.clips.length * 0.4)} minutes.`;
+  $('scales').innerHTML = kit.questions.map(q => `<li><b>${esc(q.label)}</b>: 1 = ${esc(q.low)}, 5 = ${esc(q.high)}</li>`).join('');
+  order = kit.clips.map(c => c.id);
+  draw();
+  const cl = window.claude;
+  const [dbNs, user] = await Promise.all([cl?.use('db'), cl?.use('user')]);
+  db = dbNs;
+  if (!db || !user) { $('status').innerHTML = '<span class="warn">Open this page signed in to Claude, or your marks will not be saved.</span>'; return; }
+  uid = await user.id();
+  ref = db.doc('ratings/' + uid);
+  order = shuffled(kit.clips.map(c => c.id), uid + (kit.name || ''));
+  const t = setTimeout(() => { $('status').textContent = 'Still loading your saved marks…'; }, 10000);
+  try {
+    const s = await ref.get();
+    clearTimeout(t);
+    if (s.exists) {
+      const saved = JSON.parse(JSON.stringify(s.data().clips || {}));
+      for (const id in mine) saved[id] = {...saved[id], ...mine[id]}; // marks made while loading win
+      mine = saved;
+    }
+    loaded = true;
+    $('status').textContent = s.exists ? 'Your saved marks are back.' : '';
+  } catch (e) { clearTimeout(t); $('status').textContent = 'Could not load saved marks: ' + (e?.message || e); }
+  draw();
+  ownerView(user).catch(() => {});
+}
+start();
+}
+</script>
+</body>
+</html>

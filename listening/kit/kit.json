@@ -1,0 +1,123 @@
+{
+ "name": "stem-reading-r1",
+ "title": "Blind listening: how a Hindi voice reads maths and science",
+ "intro": "24 short clips, about 10 minutes. Each clip is one line from a maths or science lesson, read by a computer voice. The line as it is written in the book is shown with the clip. Listen, then mark how the voice read it.",
+ "questions": [
+  {
+   "key": "natural",
+   "label": "Natural",
+   "low": "robotic or broken",
+   "high": "sounds like a person"
+  },
+  {
+   "key": "clear",
+   "label": "Clear",
+   "low": "could not make out most words",
+   "high": "every word clear"
+  },
+  {
+   "key": "numbers",
+   "label": "Maths said right",
+   "low": "a number, sign or unit was wrong, skipped or garbled",
+   "high": "every number, sign and unit said as a teacher would"
+  }
+ ],
+ "clips": [
+  {
+   "id": "c01",
+   "text": "−3/7 का योज्य प्रतिलोम 3/7 है।"
+  },
+  {
+   "id": "c02",
+   "text": "मानव शरीर का सामान्य ताप 98.6 °F या 37 °C होता है।"
+  },
+  {
+   "id": "c03",
+   "text": "इसकी कीमत ₹1,50,000 है।"
+  },
+  {
+   "id": "c04",
+   "text": "प्रकाश की चाल 3 × 10⁸ m/s है।"
+  },
+  {
+   "id": "c05",
+   "text": "a² − b² = (a + b)(a − b)"
+  },
+  {
+   "id": "c06",
+   "text": "Zn + H₂SO₄ → ZnSO₄ + H₂"
+  },
+  {
+   "id": "c07",
+   "text": "इसकी कीमत ₹1,50,000 है।"
+  },
+  {
+   "id": "c08",
+   "text": "इसकी कीमत ₹1,50,000 है।"
+  },
+  {
+   "id": "c09",
+   "text": "a² − b² = (a + b)(a − b)"
+  },
+  {
+   "id": "c10",
+   "text": "मानव शरीर का सामान्य ताप 98.6 °F या 37 °C होता है।"
+  },
+  {
+   "id": "c11",
+   "text": "Zn + H₂SO₄ → ZnSO₄ + H₂"
+  },
+  {
+   "id": "c12",
+   "text": "प्रकाश की चाल 3 × 10⁸ m/s है।"
+  },
+  {
+   "id": "c13",
+   "text": "a² − b² = (a + b)(a − b)"
+  },
+  {
+   "id": "c14",
+   "text": "12 × 12 = 144, इसलिए √144 = 12"
+  },
+  {
+   "id": "c15",
+   "text": "गोले का आयतन = 4/3 πr³"
+  },
+  {
+   "id": "c16",
+   "text": "गोले का आयतन = 4/3 πr³"
+  },
+  {
+   "id": "c17",
+   "text": "−3/7 का योज्य प्रतिलोम 3/7 है।"
+  },
+  {
+   "id": "c18",
+   "text": "प्रकाश की चाल 3 × 10⁸ m/s है।"
+  },
+  {
+   "id": "c19",
+   "text": "12 × 12 = 144, इसलिए √144 = 12"
+  },
+  {
+   "id": "c20",
+   "text": "12 × 12 = 144, इसलिए √144 = 12"
+  },
+  {
+   "id": "c21",
+   "text": "मानव शरीर का सामान्य ताप 98.6 °F या 37 °C होता है।"
+  },
+  {
+   "id": "c22",
+   "text": "Zn + H₂SO₄ → ZnSO₄ + H₂"
+  },
+  {
+   "id": "c23",
+   "text": "−3/7 का योज्य प्रतिलोम 3/7 है।"
+  },
+  {
+   "id": "c24",
+   "text": "गोले का आयतन = 4/3 πr³"
+  }
+ ]
+}

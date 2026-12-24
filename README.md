@@ -67,7 +67,93 @@ A line passes when `meaning(our reading)` is the same token list as `meaning(the
 "प्लस" against "धन", or "ढाई" against "दो सही एक बटा दो", count as the same; a dropped sign or a wrong number
 does not.
 
-RESULTS_GO_HERE
+## Results
+
+### As text (no voice)
+
+| Set | Lines | Meaning kept | Token errors |
+|---|---:|---:|---:|
+| Tuned set | 614 | 100.0% | 0.0% |
+| Blind set 1, first run, untouched | 180 | **90.6%** | 4.2% |
+| Blind set 2, first run, untouched | 150 | **88.7%** | 3.6% |
+| Blind sets after their faults were fixed (no longer blind) | 330 | 100.0% | 0.0% |
+| Real lesson-video scripts: every piece agrees with what a person wrote for the voice | 778 | 96.7% | |
+
+The honest number for new, unseen lines is about 9 in 10. Each blind set found about 17 faults; all were fixed, and
+the next blind set found a different 17. The saved first-run output is in `bench/heldout_first_run.txt` and
+`bench/heldout2_first_run.txt`.
+
+### Through a real voice and a recogniser
+
+Every line was spoken by a stock Hindi voice and heard back by a speech recogniser. A line passes when the maths
+in the transcript is the same token list as the maths in the hand-written reading. 16,000 clips, three voices,
+three recognisers, on free Kaggle GPUs (`kaggle/`).
+
+The voice our apps use (Piper `hi_IN-pratham` on sherpa-onnx 1.13.8), heard by Whisper large-v3, all 944 lines:
+
+| Text given to the voice | Lines heard back whole | Token errors | Tuned set (614) | Blind set 1 (180) | Blind set 2 (150) |
+|---|---:|---:|---:|---:|---:|
+| The written line as it is (a stock voice today) | 12.3% | 42.9% | 14.8% | 10.0% | 4.7% |
+| Digits written out as number words, signs left alone | 15.1% | 43.2% | 18.6% | 10.0% | 7.3% |
+| NVIDIA NeMo text processing, Hindi rules | 26.5% | 41.3% | 30.9% | 18.9% | 17.3% |
+| Qwen2.5 1.5B rewrite, 4 examples | 5.2% | 63.5% | 5.2% | 7.2% | 2.7% |
+| Qwen2.5 7B rewrite, 4 examples | 13.2% | 46.6% | 13.5% | 13.9% | 11.3% |
+| Qwen2.5 7B rewrite, 24 examples | 22.4% | 35.9% | 23.1% | 20.6% | 21.3% |
+| **stem-vaani (rules)** | 62.9% | 10.7% | 65.1% | 55.6% | 62.7% |
+| Hand-written reading (the ceiling) | 62.5% | 11.5% | 63.8% | 56.7% | 64.0% |
+
+- **stem-vaani reaches the ceiling of this test**: 62.9% against 62.5% for readings written by hand. The gap to
+  100% is the voice and the recogniser slipping, not the text: the hand-written reading loses the same lines.
+- **On the 330 blind lines, with the readings the tool gave before it had seen them**: 186 lines heard back whole
+  (56.4%), against 198 (60.0%) for the hand-written readings, 60 (18.2%) for NeMo, 69 (20.9%) for the 7B model with
+  24 examples, and 25 (7.6%) for the line as written.
+- **A stock voice gets about 1 line in 8 right**, and writing the digits out by hand barely helps (15.1%), because
+  the signs, powers, units and formulae are still unread.
+- **NVIDIA NeMo's Hindi rules**, the existing open tool for this job, leave notation unread on 562 of 879 lines
+  (`4x² = 36` becomes `4x²= छत्तीस`), read `₹1,200` as "एक रुपए, दो सौ", and spell Roman-script Hindi words out
+  letter by letter.
+- **The open language models get the number words wrong.** `71 - 26 = 45` came back from the 7B model as
+  "सत्ताहते माइनस छप्पन, बराबर चौरात्ते". More examples in the prompt help; a bigger model helped less.
+
+The same result in every voice and with every recogniser (lines heard back whole):
+
+| Recogniser | Voice | As written | Digits only | stem-vaani | Hand-written reading |
+|---|---|---:|---:|---:|---:|
+| Whisper large-v3 | Piper pratham | 12.3% | 15.1% | 62.9% | 62.5% |
+| Whisper large-v3 | Piper priyamvada | 14.5% | 16.0% | 61.3% | 58.2% |
+| Whisper large-v3 | MMS-TTS Hindi | 0.3% | 3.0% | 22.7% | 23.3% |
+| Whisper Hindi (vasista22, large-v2) | Piper pratham | 6.1% | 6.6% | 31.8% | 31.1% |
+| Whisper Hindi (vasista22, large-v2) | Piper priyamvada | 4.6% | 5.5% | 24.2% | 23.0% |
+| Whisper Hindi (vasista22, large-v2) | MMS-TTS Hindi | 0.3% | 2.6% | 18.9% | 19.3% |
+| MMS-1B, Hindi (no language model) | Piper pratham | 3.1% | 3.0% | 21.2% | 20.8% |
+| MMS-1B, Hindi (no language model) | Piper priyamvada | 3.3% | 3.8% | 22.8% | 21.8% |
+| MMS-1B, Hindi (no language model) | MMS-TTS Hindi | 0.3% | 1.3% | 10.0% | 9.3% |
+
+The absolute numbers fall with weaker voices and recognisers, but in all nine cells stem-vaani is level with the
+hand-written reading and several times above the written line.
+
+The language models as text, before any voice, and what they cost:
+
+| Rewrite | Lines whose text means what the reference means | Seconds per line |
+|---|---:|---:|
+| Qwen2.5 1.5B, 4 examples | 10.2% | 0.44 on two T4 GPUs |
+| Qwen2.5 7B, 4 examples | 17.7% | 0.90 on two T4 GPUs |
+| Qwen2.5 14B (4-bit), 4 examples | 22.5% | 5.19 on two T4 GPUs |
+| Qwen2.5 7B, 24 examples | 30.9% | 2.38 on two T4 GPUs |
+| stem-vaani (rules) | 100.0% | 0.00007 on a laptop CPU |
+
+NeMo takes 0.014 seconds a line on a CPU. A model that needs a GPU server and seconds per line cannot run inside an
+offline phone app; the rules can.
+
+Full tables by set, by kind of content and by kind of line: `results/report.md`. Every transcript:
+`results/<job>/results_<recogniser>.jsonl`.
+
+### People listening
+
+Machine scores are a floor, not a verdict. A blind listening page (8 lines, each read three ways: as written, by
+stem-vaani, from the hand-written reading; 24 clips, shuffled, neutral names) is ready in `listening/kit`. The key
+that says which clip is which stays out of the kit until every rating is in. **No one has rated it yet**, so
+nothing here says how the readings sound to a person.
 
 ## Limits, said plainly
 
@@ -84,7 +170,16 @@ RESULTS_GO_HERE
   multiplication tables are not read the पहाड़ा way (सात अट्ठे छप्पन). Both are what most classrooms do, not all.
 - **No layout.** It reads one line of text. Stacked fractions, matrices, long division and LaTeX are not handled.
 - The recogniser in the audio test can itself mishear, or quietly tidy what it hears. That is why the same test is
-  run with the hand-written reading (the ceiling), with three recognisers, and with people.
+  run with the hand-written reading (the ceiling), with three recognisers, and with people. The best pairing
+  hears only 62.5% of hand-written readings back whole, so this test can rank ways of preparing text; it cannot
+  say that a reading is right.
+- **The scorer was tuned on transcripts.** A recogniser writes बरावर for बराबर and "किलो ग्राम" for किलोग्राम. The
+  spellings the scorer accepts (`HEARD` and `looser()` in `stemvaani/listen.py`) were collected from transcripts
+  of the hand-written readings only, and apply to every row alike. Before that step the numbers were lower for
+  every row and in the same order (`results/summary_before_tuning.json`: stem-vaani 48.2%, ceiling 47.4%, as
+  written 11.7%).
+- A recogniser writes "x" both for a spoken "एक्स" and a spoken "इंटू". The scorer keeps "x" as the letter.
+- One of the four planned recognisers (IndicWav2Vec Hindi) is a gated model and was not run.
 
 ## Files
 
@@ -94,8 +189,9 @@ stemvaani/listen.py       the listener: meaning(text) and compare(want, heard)
 stemvaani/numbers_hi.py   Hindi number words, years, ordinals, halves and quarters
 stemvaani/lexicon.py      letters, units, functions, elements, formulae, cue words
 bench/                    the test sets, score_text.py, score_audio.py
-kaggle/                   make_kit.py and run.py: the one GPU session that speaks and listens to every line
-results/                  what that session sent back
+kaggle/                   make_kit.py and run.py: the GPU jobs that speak and listen to every line
+results/                  what those jobs sent back, and report.md
+listening/                the blind listening kit (clips and key are not in git)
 tests/                    python3 -m unittest discover tests
 ```
 

@@ -104,9 +104,19 @@ def run_llm(name, four_bit, runs):
     else:
         model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=torch.float16, device_map="auto")
     todo = sorted({it["raw"] for it in items})
+    try:
+        _run_llm(tok, model, four_bit, runs, todo)
+    finally:                      # whatever happened, give the GPU memory back to the recognisers
+        del model
+        gc.collect(); torch.cuda.empty_cache()
+        shutil.rmtree(T / "hf" / "hub" / ("models--" + name.replace("/", "--")), ignore_errors=True)
+
+
+def _run_llm(tok, model, four_bit, runs, todo):
+    import torch
     for tag, shots in runs:
         out, t0 = {}, time.time()
-        B = 8 if (four_bit or shots == "long") else 12
+        B = (2 if shots == "long" else 8) if four_bit else (8 if shots == "long" else 12)
         for k in range(0, len(todo), B):
             batch = todo[k:k + B]
             prompts = []
@@ -128,9 +138,6 @@ def run_llm(name, four_bit, runs):
         for it in items:
             it[tag] = out.get(it["raw"], "")
         save_times()
-    del model
-    gc.collect(); torch.cuda.empty_cache()
-    shutil.rmtree(T / "hf" / "hub" / ("models--" + name.replace("/", "--")), ignore_errors=True)
 
 
 NEMO = r'''

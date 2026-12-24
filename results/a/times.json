@@ -1,0 +1,10 @@
+{
+ "llm7b_seconds_per_line": 0.8950887515683223,
+ "llm1b_seconds_per_line": 0.44136463443031354,
+ "pratham_audio_s": 12796.302448979583,
+ "pratham_work_s_x4procs": 668.1014595031738,
+ "whisper_large_v3_s": 2138.941066503525,
+ "whisper_hindi_vasista_s": 2052.750778913498,
+ "mms_1b_hin_s": 643.279883146286,
+ "indicwav2vec_hin_s": 643.3487634658813
+}

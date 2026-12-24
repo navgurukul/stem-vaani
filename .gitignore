@@ -1,0 +1,4 @@
+listening/*.key.json
+listening/kit/clips/
+results/*/listen.tar
+__pycache__/

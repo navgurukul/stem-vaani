@@ -1,0 +1,11 @@
+{
+ "nemo_seconds_per_line": 0.013937255221422215,
+ "nemo_lines_failed": 0,
+ "llm7bfs_seconds_per_line": 2.3773371294496815,
+ "pratham_audio_s": 4845.257868480724,
+ "pratham_work_s_x4procs": 249.86060118675232,
+ "whisper_large_v3_s": 743.4553172588348,
+ "whisper_hindi_vasista_s": 700.4398620128632,
+ "mms_1b_hin_s": 269.49637174606323,
+ "indicwav2vec_hin_s": 269.52095246315
+}

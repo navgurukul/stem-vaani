@@ -22,12 +22,13 @@ def plain(text):
 
 
 LOOSE = str.maketrans({"ठ": "ट", "थ": "त", "ख": "क", "घ": "ग", "छ": "च", "झ": "ज", "ढ": "ड", "ध": "द", "फ": "प", "भ": "ब",
-                       "ौ": "ो", "ै": "े", "ी": "ि", "ू": "ु", "ं": None, "्": None, "ॉ": "ा", "ण": "न", "ष": "श"})
+                       "ौ": "ो", "ै": "े", "ी": "ि", "ू": "ु", "ं": None, "्": None, "ॉ": "ा", "ण": "न", "ष": "श",
+                       "ई": "इ", "ऊ": "उ"})
 
 
 def loose(word):
     """A word as it sounds, for the spellings a recogniser gives it: साथ for सात, नो for नौ, बारा for बारह."""
-    word = plain(word).translate(LOOSE)
+    word = re.sub(r"(.)\1+", r"\1", plain(word).translate(LOOSE))      # पचीस for पच्चीस
     return re.sub(r"(ह|ा|ः)$", "", word) if len(word) > 2 else word
 
 
@@ -38,9 +39,12 @@ VALUE.update({plain(k): v for k, v in {
     "चौरानबे": 94, "तिरानबे": 93, "बानबे": 92, "इक्यानबे": 91, "पंचानवे": 95, "पचानबे": 95, "उन्तीस": 29, "उनत्तीस": 29,
     "इक्कावन": 51, "तिरेपन": 53, "चौअन": 54, "पचपन": 55, "उनसठ": 59, "तिरेसठ": 63, "चौसठ": 64, "छियासठ": 66,
     "सरसठ": 67, "अरसठ": 68, "उन्हत्तर": 69, "इकत्तर": 71, "तिरासी": 83, "नवासी": 89, "नब्बे": 90, "नौवे": 90}.items()})
-LOOSE_VALUE = {}
+LOOSE_VALUE, _clash = {}, set()
 for _w, _n in VALUE.items():
-    LOOSE_VALUE.setdefault(loose(_w), _n)
+    if LOOSE_VALUE.setdefault(loose(_w), _n) != _n:
+        _clash.add(loose(_w))
+for _w in _clash:                 # one sound, two numbers: never guess
+    del LOOSE_VALUE[_w]
 TIMES = {"सौ": 100, "सो": 100, "हजार": 1000, "लाख": 100000, "करोड": 10000000, "अरब": 10 ** 9,
          "हंड्रेड": 100, "थाउजेंड": 1000, "hundred": 100, "thousand": 1000}
 EN_VALUE = {plain(w): n for n, w in enumerate(N.EN_ONES)}
@@ -61,11 +65,11 @@ SHIFTS = {"साढे": 0.5, "सवा": 0.25, "पौने": -0.25}
 PHRASES = [(plain(a), b) for a, b in [
     ("स्क्वेयर रूट", "sqrt"), ("स्क्वायर रूट", "sqrt"), ("अंडर रूट", "sqrt"), ("क्यूब रूट", "cbrt"), ("square root", "sqrt"),
     ("cube root", "cbrt"), ("इज़ इक्वल टू", "="), ("इक्वल टू", "="), ("इक्वल्स टू", "="), ("equal to", "="),
-    ("के बराबर", "="), ("टू द पावर", "^"), ("रेज़ टू", "^"), ("की घात", "^"), ("की पावर", "^"), ("to the power", "^"),
+    ("के बराबर", "="), ("टू द पावर", "^"), ("रेज़ टू", "^"), ("की घात", "^"), ("की घाट", "^"), ("की पावर", "^"), ("to the power", "^"),
     ("डिवाइडेड बाई", "/"), ("डिवाइड बाई", "/"), ("divided by", "/"), ("इज़ टू", ":"), ("is to", ":"),
     ("देता है", "->"), ("देते हैं", "->"), ("टेंड्स टू", "->"), ("बराबर नहीं", "!="), ("नॉट इक्वल", "!="),
     ("लेस दैन", "<"), ("ग्रेटर दैन", ">"), ("less than", "<"), ("greater than", ">"), ("से छोटा", "<"), ("से बड़ा", ">"),
-    ("प्लस माइनस", "+-"), ("का वर्ग", "^ 2"), ("का घन", "^ 3"), ("वर्ग मूल", "sqrt"), ("घन मूल", "cbrt"),
+    ("का वर्ग", "^ 2"), ("का घन", "^ 3"), ("वर्ग मूल", "sqrt"), ("घन मूल", "cbrt"),
     ("ब्रैकेट बंद", ""), ("कोष्ठक बंद", ""), ("के अंदर", ""), ("एल एन", "ln"),
     ("इलेक्ट्रॉन वोल्ट", "ev"), ("किलोवाट घंटा", "kwh"),
 ]]
@@ -80,6 +84,7 @@ def _add(token, *words):
 
 
 _add("+", "प्लस", "धन", "जोड़", "जमा", "plus", "+")
+_add("+ -", "±")
 _add("-", "माइनस", "ऋण", "रिण", "रिन", "घटा", "घटाव", "minus", "-", "−", "–")
 _add("*", "गुणा", "गुना", "गुणे", "गुने", "इंटू", "इनटू", "टाइम्स", "into", "times", "multiply", "×", "*", "·")
 _add("/", "भाग", "भागा", "बटा", "बटे", "बट्टा", "अपॉन", "अपोन", "upon", "over", "÷", "/", "डिवाइड", "डिवाइडेड")
@@ -133,11 +138,113 @@ _add("l", "लीटर", "लिटर", "litre", "liter")
 
 LETTER = {plain(said): ch for ch, said in L.LETTERS.items()}
 LETTER.update({plain(k): v for k, v in {"एफ": "f", "एच्": "h", "डबल्यू": "w", "डब्लू": "w", "ऐक्स": "x", "एक्ष": "x", "वाय": "y",
-                                        "जेड": "z", "ज़ी": "z", "ज़ैड": "z", "क्यु": "q", "ex": "x", "why": "y"}.items()})
+                                        "जेड": "z", "ज़ैड": "z", "क्यु": "q", "ex": "x", "why": "y"}.items()})
 # letter names that are also everyday Hindi words: a letter only beside other notation
 WEAK = {plain(w) for w in ("के", "ए", "ई", "ओ", "जी", "आई", "सी", "पी", "टी", "यू", "वी", "बी", "डी", "एम", "एन", "एल", "आर", "एस", "जे")}
 NOT_K_BEFORE = {plain(w) for w in ("बराबर", "अंदर", "लिए", "साथ", "बाद", "पास", "ऊपर", "नीचे", "बीच", "बारे", "रूप", "कारण")}
 UNIT_TOKENS = {v[2] for v in L.UNITS.values() if " " not in v[2]} | {"h", "s", "min", "km", "m", "cm", "kg", "l", "rs", "deg"}
+
+# ---- the spellings a recogniser gives a word it heard right -------------------------------------------------------
+# Three steps, tried only on a word that is not known as it stands:
+#   HEARD    spellings seen in transcripts of the hand-written reference readings (bench/README: how it was tuned)
+#   looser() one key per sound, used only where the key belongs to exactly one known word
+#   joins    "किलो ग्राम" is किलोग्राम, "एबी" is ए बी
+LOOSER = str.maketrans({"ट": "त", "ड": "द", "व": "ब", "श": "स", "य": None, "ृ": "र", "ः": None})
+
+
+def looser(word):
+    word = plain(word).translate(LOOSE).translate(LOOSER)
+    word = re.sub(r"(.)\1+", r"\1", word)
+    return re.sub(r"[ािुेो]+$", "", word) if len(word) > 3 else word
+
+
+HEARD = {plain(a): plain(b) for a, b in {
+    "प्रस": "प्लस", "पस": "प्लस", "पलस": "प्लस", "परस": "प्लस", "प्स": "प्लस",
+    "माइनिस": "माइनस", "माइनुस": "माइनस", "माइंस": "माइनस", "माहइनस": "माइनस", "मारिनस": "माइनस",
+    "बरावर": "बराबर", "बाबर": "बराबर", "पराबर": "बराबर", "बरबर": "बराबर",
+    "स्क्वएर": "स्क्वेयर", "स्कवएर": "स्क्वेयर", "स्कुएर": "स्क्वेयर", "स्क्वे": "स्क्वेयर", "स्क्वेर": "स्क्वेयर",
+    "वटा": "बटा", "गोना": "गुणा", "अनुपाद": "अनुपात", "घाथ": "घात", "एकी": "ए की", "बचकर": "बजकर",
+    "किलोमेटर": "किलोमीटर", "किलोमीटे": "किलोमीटर", "मेटर": "मीटर", "मीकर": "मीटर", "सिकंड": "सेकंड", "सेकन": "सेकंड",
+    "केलो": "किलो", "किरो": "किलो", "प्रतिशित": "प्रतिशत", "परसिंट": "परसेंट", "रुपई": "रुपये", "रुपै": "रुपये",
+    "धाई": "ढाई", "शुने": "शून्य", "शोने": "शून्य", "शुन्य": "शून्य", "सुन्य": "शून्य", "शुन": "शून्य",
+    "छै": "छह", "चह": "छह", "आथ": "आठ", "आट": "आठ", "तीम": "तीन", "थरी": "थ्री", "लाग": "लॉग", "एकस": "एक्स",
+    "करूर": "करोड़", "करोर": "करोड़", "करूड": "करोड़", "पेनतालीस": "पैंतालीस", "पेनतीस": "पैंतीस", "पेंथालीस": "पैंतालीस",
+}.items()}
+PREFIXES = {plain(w) for w in ("किलो", "सेंटी", "सेन्टी", "मिली", "माइक्रो", "मेगा", "नैनो", "डेसी", "वर्ग", "घन")}
+SPECIAL = {plain(w) for w in ("आधा", "आधे", "आधी", "हाफ", "चौथाई", "तिहाई", "साथ", "बारे", "दोनों", "तीनों", "चारों")}
+
+
+def _vocab():
+    known = set(VALUE) | set(TIMES) | set(HALVES) | set(SHIFTS) | {plain(w) for w in POINT} | set(WORD) | set(LETTER) \
+        | set(EN_VALUE) | SPECIAL
+    for said, _ in PHRASES:
+        known |= set(said.split())
+    return {w for w in known if re.fullmatch(r"[\u0900-\u097f]+", w)}
+
+
+KNOWN = _vocab()
+
+
+def _sense(w):
+    """What a known word stands for, so two spellings of one thing do not count as a clash."""
+    for table in (VALUE, TIMES, HALVES, SHIFTS, WORD, LETTER, EN_VALUE):
+        if w in table:
+            return (table is VALUE or table is EN_VALUE and "n", str(table[w]))
+    return ("w", w)
+
+
+LOOSER_WORD = {}
+for _w in sorted(KNOWN):
+    if len(_w) >= 4:
+        LOOSER_WORD.setdefault(looser(_w), set()).add(_w)
+LOOSER_WORD = {k: sorted(v)[0] for k, v in LOOSER_WORD.items() if len({_sense(x) for x in v}) == 1}
+LETTER_NAMES = sorted((w for w in LETTER if re.fullmatch(r"[\u0900-\u097f]+", w)), key=len, reverse=True)
+DIGIT_NAMES = [plain(w) for w in ("टू", "थ्री", "फोर", "फाइव", "सिक्स")]      # सीओटू, एचटू
+NOT_SPELT = {plain(w) for w in ("बीबी", "जीजी", "पीपी", "टीटी", "सीसी", "आईए", "आईई")}
+
+
+def _spelt(word):
+    """'एबी' -> ['ए', 'बी']: a word that is nothing but letter names run together (two or more), else None."""
+    if word in NOT_SPELT:
+        return None
+    best = {len(word): []}
+    for i in range(len(word) - 1, -1, -1):
+        for name in LETTER_NAMES + DIGIT_NAMES:
+            if word.startswith(name, i) and i + len(name) in best:
+                best[i] = [name] + best[i + len(name)]
+                break
+    got = best.get(0)
+    return got if got and len(got) >= 2 and sum(1 for g in got if g in LETTER) >= 1 and got[0] in LETTER else None
+
+
+def respell(words):
+    """Known words stay. An unknown Devanagari word becomes the known word it is a spelling of, if there is one."""
+    out, k = [], 0
+    deva = lambda x: re.fullmatch(r"[\u0900-\u097f]+", x) is not None
+    while k < len(words):
+        w = words[k]
+        nxt = words[k + 1] if k + 1 < len(words) else ""
+        if deva(w) and deva(nxt):
+            a = w if w in KNOWN else HEARD.get(w, w)
+            if a in PREFIXES and a not in ("वर्ग", "घन"):
+                b = nxt if nxt in KNOWN else HEARD.get(nxt) or LOOSER_WORD.get(looser(nxt), nxt)
+                if a + b in WORD:
+                    out.append(a + b); k += 2
+                    continue
+        if deva(w) and w not in KNOWN:
+            if w in HEARD:
+                out += HEARD[w].split(); k += 1
+                continue
+            if len(w) >= 4 and looser(w) in LOOSER_WORD:
+                w = LOOSER_WORD[looser(w)]
+            else:
+                letters = _spelt(w)
+                if letters:
+                    out += letters; k += 1
+                    continue
+        out.append(w); k += 1
+    return out
+
 
 SPLIT = re.compile(r"\x01|\d+(?:\.\d+)?|[\u0900-\u0963\u0966-\u097f]+|[A-Za-z]+|[^\s\w]|_")
 _CHEMLIKE = re.compile(r"(?:[A-Z][a-z]?)+")
@@ -146,6 +253,8 @@ _CHEMLIKE = re.compile(r"(?:[A-Z][a-z]?)+")
 def _latin(word):
     """Tokens for a Latin word a recogniser wrote: a known word, a formula's letters, or nothing."""
     low = word.lower()
+    if len(word) == 2 and word[0].isupper() and word[1].islower() and word in L.ELEMENTS:
+        return list(low)
     if low in WORD:
         return WORD[low].split()
     if low in EN_VALUE:
@@ -168,7 +277,7 @@ def meaning(text):
     text = re.sub(r"(?<=\d),(?=\d{2,3}\b)", "", text)
     text = re.sub(r"(?<=[\u0900-\u097f])-|-(?=[\u0900-\u097f])", " ", text)      # x-अक्ष, धीरे-धीरे: a hyphen, not a minus
     text = re.sub(r"\.{2,}", " \x01 ", text)      # a written pause: "सात सौ... चौदह" is still 714
-    flat = " " + " ".join(plain(x) for x in SPLIT.findall(text)) + " "
+    flat = " " + " ".join(respell([plain(x) for x in SPLIT.findall(text)])) + " "
     for said, tok in PHRASES:
         flat = flat.replace(" " + " ".join(SPLIT.findall(said)) + " ", " \x00" + tok.replace(" ", "\x00") + " ")
     raw = flat.split()

@@ -169,7 +169,7 @@ def main():
                                     for g in ("all", "set:items", "set:heldout", "set:heldout2")})
     summary["times"] = {}
     for t in sorted(Path(a.folder).rglob("times.json")):
-        summary["times"].update(json.load(open(t)))
+        summary["times"].update({f"{t.parent.name}/{k}": v for k, v in json.load(open(t)).items()})
     if a.json:
         Path(a.json).write_text(json.dumps(summary, indent=1))
 

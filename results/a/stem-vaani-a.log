@@ -1,0 +1,148 @@
+[{"stream_name":"stdout","time":1.2596507,"data":"==       0s 944 items, job a\n"}
+,{"stream_name":"stdout","time":1.259708533,"data":"==       0s $ nvidia-smi -L\n"}
+,{"stream_name":"stdout","time":1.2920679769999999,"data":"GPU 0: Tesla T4 (UUID: GPU-597f445a-b1c6-ff93-9d9b-85a347924989)\n"}
+,{"stream_name":"stdout","time":1.292090884,"data":"GPU 1: Tesla T4 (UUID: GPU-353a6ac5-ff3e-9ca6-845f-cbcbe3343337)\n"}
+,{"stream_name":"stdout","time":1.298411485,"data":"==       0s $ /usr/bin/python3 -m pip install -q sherpa-onnx==1.13.8 faster-whisper soundfile 2\u003e\u00261 | tail -2\n"}
+,{"stream_name":"stderr","time":44.772077429,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stderr","time":46.653730087,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stderr","time":122.22902286,"data":"\rFetching 4 files:   0%|          | 0/4 [00:00\u003c?, ?it/s]\rFetching 4 files:  25%|██▌       | 1/4 [01:12\u003c03:38, 72.70s/it]\rFetching 4 files: 100%|██████████| 4/4 [01:12\u003c00:00, 18.17s/it]\n"}
+,{"stream_name":"stderr","time":154.636415172,"data":"\rLoading weights:   0%|          | 0/339 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/339 [00:13\u003c1:17:13, 13.71s/it]\rLoading weights:  44%|████▍     | 150/339 [00:14\u003c00:12, 14.56it/s]\rLoading weights:  51%|█████     | 172/339 [00:17\u003c00:13, 12.42it/s]\rLoading weights:  54%|█████▎    | 182/339 [00:17\u003c00:12, 12.83it/s]\rLoading weights:  55%|█████▌    | 188/339 [00:19\u003c00:14, 10.12it/s]\rLoading weights:  58%|█████▊    | 196/339 [00:21\u003c00:14,  9.63it/s]\rLoading weights:  59%|█████▊    | 199/339 [00:21\u003c00:14,  9.47it/s]\rLoading weights:  61%|██████▏   | 208/339 [00:22\u003c00:12, 10.14it/s]\rLoading weights:  62%|██████▏   | 210/339 [00:22\u003c00:12, 10.45it/s]\rLoading weights:  65%|██████▍   | 220/339 [00:22\u003c00:08, 14.11it/s]\rLoading weights:  66%|██████▌   | 223/339 [00:22\u003c00:08, 14.34it/s]\rLoading weights:  68%|██████▊   | 232/339 [00:22\u003c00:05, 18.69it/s]\rLoading weights:  72%|███████▏  | 244/339 [00:23\u003c00:03, 24.15it/s]\rLoading weights:  73%|███████▎  | 248/339 [00:23\u003c00:03, 25.33it/s]\rLoading weights:  76%|███████▌  | 256/339 [00:23\u003c00:02, 31.18it/s]\rLoading weights:  77%|███████▋  | 261/339 [00:23\u003c00:02, 33.62it/s]\rLoading weights:  79%|███████▉  | 268/339 [00:24\u003c00:04, 14.49it/s]\rLoading weights:  83%|████████▎ | 280/339 [00:25\u003c00:04, 12.60it/s]\rLoading weights:  86%|████████▌ | 292/339 [00:27\u003c00:05,  9.16it/s]\rLoading weights:  87%|████████▋ | 295/339 [00:27\u003c00:04,  9.30it/s]\rLoading weights:  90%|████████▉ | 304/339 [00:28\u003c00:03,  9.05it/s]\rLoading weights:  90%|█████████ | 306/339 [00:29\u003c00:04,  6.63it/s]\rLoading weights:  93%|█████████▎| 316/339 [00:30\u003c00:02,  7.91it/s]\rLoading weights:  94%|█████████▍| 318/339 [00:31\u003c00:02,  7.98it/s]\rLoading weights:  97%|█████████▋| 328/339 [00:31\u003c00:00, 12.44it/s]\rLoading weights: 100%|██████████| 339/339 [00:31\u003c00:00, 10.81it/s]\n"}
+,{"stream_name":"stdout","time":168.109398424,"data":"==     167s llm7b 0 / 879 | (2, 3) और (4, 7) को मिलाने वाली रेखा की ढाल (7 − 3)/(4 − 2) = 2 है। -\u003e दो बीस और चार सात को मिलाने वाली रेखा की ढाल सात माइनस तीन द्वारा चार माइनस दो से भागा बराबर दो है।\n"}
+,{"stream_name":"stdout","time":274.819257607,"data":"==     274s llm7b 120 / 879 | 25 का वर्गमूल 5 होता है, यानी √25 = 5। -\u003e बीस और पाँच का वर्गमूल पाँच होता है, यानी रूट तूनीपाँच बराबर पाँच।\n"}
+,{"stream_name":"stdout","time":363.288672374,"data":"==     362s llm7b 240 / 879 | 64 - 39 = 25 -\u003e छप्पन माइनस तृतीयावन बराबर बावन\n"}
+,{"stream_name":"stdout","time":454.27499791,"data":"==     453s llm7b 360 / 879 | F=ma, m=2kg, a=5m/s^2, F=10N -\u003e एच इस एम ए एसी मी इक्वल टू मी एंड ए इक्वल टू ट्वॉ किलोग्राम एंड ए इक्वल टू पांच मीटर प्रति स्क्वेयर सेकंड ए एच इक्वल टू टें न्यूटन\n"}
+,{"stream_name":"stdout","time":574.438091587,"data":"==     573s llm7b 480 / 879 | v² = u² + 2as -\u003e वी स्क्वेयर बराबर यू स्क्वेयर प्लस दो ए एस\n"}
+,{"stream_name":"stdout","time":669.071887772,"data":"==     668s llm7b 600 / 879 | उत्तर 1.414 आएगा। -\u003e उत्तर एक चार एक साठ चार आएगा।\n"}
+,{"stream_name":"stdout","time":785.540014551,"data":"==     784s llm7b 720 / 879 | पानी 100°C पर उबलता है और 0°C पर जमता है। -\u003e पानी सौ सेल्सियस पर उबलता है और शून्य सेल्सियस पर जमता है।\n"}
+,{"stream_name":"stdout","time":897.925119589,"data":"==     897s llm7b 840 / 879 | हमारी कक्षा के 40% बच्चे लड़कियाँ हैं। -\u003e हमारी कक्षा के चार सौ प्रतिशत बच्चे लड़कियाँ हैं।\n"}
+,{"stream_name":"stderr","time":965.278613596,"data":"\rLoading weights:   0%|          | 0/338 [00:00\u003c?, ?it/s]\rLoading weights:   0%|          | 1/338 [00:00\u003c03:26,  1.63it/s]\rLoading weights:  43%|████▎     | 147/338 [00:00\u003c00:00, 257.86it/s]\rLoading weights:  62%|██████▏   | 209/338 [00:00\u003c00:00, 287.02it/s]\rLoading weights:  77%|███████▋  | 259/338 [00:01\u003c00:00, 296.62it/s]\rLoading weights:  89%|████████▉ | 302/338 [00:01\u003c00:00, 306.09it/s]\rLoading weights: 100%|██████████| 338/338 [00:01\u003c00:00, 257.93it/s]\n"}
+,{"stream_name":"stdout","time":969.853134417,"data":"==     969s llm1b 0 / 879 | (2, 3) और (4, 7) को मिलाने वाली रेखा की ढाल (7 − 3)/(4 − 2) = 2 है। -\u003e (2, 3) और (4, 7) को मिलाने वाली रेखा की ढाल (7 − 3)/(4 − 2) = 2 है।\n"}
+,{"stream_name":"stdout","time":1019.352088961,"data":"==    1018s llm1b 120 / 879 | 25 का वर्गमूल 5 होता है, यानी √25 = 5। -\u003e 25 का वर्गमूल छह होता है, यानी √25 = 5।\n"}
+,{"stream_name":"stdout","time":1060.474682184,"data":"==    1059s llm1b 240 / 879 | 64 - 39 = 25 -\u003e सात छह सात माइनस तीन छह तीन बराबर दस पाँच है।\n"}
+,{"stream_name":"stdout","time":1109.445080285,"data":"==    1108s llm1b 360 / 879 | F=ma, m=2kg, a=5m/s^2, F=10N -\u003e F=माइक्रोग्राम एक्स माइक्रोग्राम, म=2किग्रा, अ=5मीटर प्रति सेकंड स्क्वायर, F=10न्यूनिट\n"}
+,{"stream_name":"stdout","time":1182.301815504,"data":"==    1181s llm1b 480 / 879 | v² = u² + 2as -\u003e वर्तनी स्क्वेयर वापस उन्हीली डिजिटल स्क्वेयर + दो अस्ट्रेट स्क्वेयर\n"}
+,{"stream_name":"stdout","time":1227.9120683,"data":"==    1227s llm1b 600 / 879 | उत्तर 1.414 आएगा। -\u003e उत्तर एक चार चार चार होगा।\n"}
+,{"stream_name":"stdout","time":1288.449755653,"data":"==    1287s llm1b 720 / 879 | पानी 100°C पर उबलता है और 0°C पर जमता है। -\u003e पानी १०० डिग्री सेर्ट पर उबलता है और ० डिग्री सेर्ट पर जमता है।\n"}
+,{"stream_name":"stdout","time":1342.821299872,"data":"==    1342s llm1b 840 / 879 | हमारी कक्षा के 40% बच्चे लड़कियाँ हैं। -\u003e हमारी कक्षा के चारों दिशाओं के 40% बच्चे लड़कियाँ हैं।\n"}
+,{"stream_name":"stdout","time":1353.850139261,"data":"==    1353s 4075 clips to speak\n"}
+,{"stream_name":"stdout","time":1353.850428823,"data":"==    1353s $ cd /kaggle/temp/sv \u0026\u0026 curl -sSL -o v.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-pratham-medium.tar.bz2 \u0026\u0026 tar x\n"}
+,{"stream_name":"stdout","time":2029.078461809,"data":"==    2028s pratham 4075 clips, 3.55 h of audio in 668 s\n"}
+,{"stream_name":"stdout","time":2029.168123956,"data":"==    2028s $ cd /kaggle/working \u0026\u0026 tar cf listen.tar listen\n"}
+,{"stream_name":"stdout","time":2029.263127405,"data":"==    2028s 4075 clips to hear\n"}
+,{"stream_name":"stderr","time":2032.153785388,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stderr","time":2032.157687551,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":2059.040731823,"data":"listen large-v3 0 0 2038 | कुल 5 मीटर प्रती सिकंड चाहिए\n"}
+,{"stream_name":"stdout","time":2059.04592838,"data":"listen large-v3 1 0 2037 | गोले का आयतन बराबर 4 स्लाश 3 पायतीन\n"}
+,{"stream_name":"stdout","time":2515.068394494,"data":"listen large-v3 1 500 2037 | आयत का परिमाप दूल प्लस बहे\n"}
+,{"stream_name":"stdout","time":2567.082316579,"data":"listen large-v3 0 500 2038 | ना प्लस और सी एल माइनस आईन\n"}
+,{"stream_name":"stdout","time":3000.082964885,"data":"listen large-v3 1 1000 2037 | 3 सही 2 बटा 5 को विशम भिन्न में बदलो.\n"}
+,{"stream_name":"stdout","time":3092.443988039,"data":"listen large-v3 0 1000 2038 | डबल सी ए इफ टाइंस टी\n"}
+,{"stream_name":"stdout","time":3473.008370708,"data":"listen large-v3 1 1500 2037 | दापी बराबर F स्लाश A\n"}
+,{"stream_name":"stdout","time":3611.507113177,"data":"listen large-v3 0 1500 2038 | वर्गमूल 144 बराबर बार है\n"}
+,{"stream_name":"stdout","time":3957.086184755,"data":"listen large-v3 1 2000 2037 | 85 plus 67 बरावर 153.\n"}
+,{"stream_name":"stdout","time":4127.933960377,"data":"listen large-v3 0 2000 2038 | A, L, 2, 3 का रासायनिक सूत्र लिखो।\n"}
+,{"stream_name":"stdout","time":4168.20429111,"data":"==    4167s listen whisper_large_v3 done [0, 0]\n"}
+,{"stream_name":"stdout","time":4168.272459275,"data":"==    4167s results whisper_large_v3 5994 rows, 4075 clips heard, 0 errors\n"}
+,{"stream_name":"stderr","time":4176.076600094,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stderr","time":4217.409725249,"data":"\rLoading weights:   0%|          | 0/1259 [00:00\u003c?, ?it/s]\rLoading weights:  48%|████▊     | 608/1259 [00:00\u003c00:00, 6075.85it/s]\rLoading weights: 100%|██████████| 1259/1259 [00:00\u003c00:00, 10137.30it/s]\n"}
+,{"stream_name":"stdout","time":4289.576100262,"data":"==    4288s whisper_hindi_vasista no tokenizer.json in the repo: RemoteEntryNotFoundError('404 Client Error. (Request ID: Root=1-6b2c390d-024b43a\n"}
+,{"stream_name":"stdout","time":4289.820790375,"data":"==    4289s whisper_hindi_vasista converted: ['.cache', 'config.json', 'model.bin', 'preprocessor_config.json', 'vocabulary.json']\n"}
+,{"stream_name":"stderr","time":4296.354414093,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stderr","time":4296.418300953,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":4297.943063085,"data":"listen ggle/temp/sv/vasista_ct2 0 0 2038 | कुल पांच मीटर प्रति सेकंड चाहिए\n"}
+,{"stream_name":"stdout","time":4298.046337443,"data":"listen ggle/temp/sv/vasista_ct2 1 0 2037 | गोले का आयतन बराबर चार स्लाश तीन तीन\n"}
+,{"stream_name":"stdout","time":4740.243104874,"data":"listen ggle/temp/sv/vasista_ct2 1 500 2037 | आयत का परिमाण प्लस है\n"}
+,{"stream_name":"stdout","time":4794.324938342,"data":"listen ggle/temp/sv/vasista_ct2 0 500 2038 | नापसी माइनस\n"}
+,{"stream_name":"stdout","time":5197.393358864,"data":"listen ggle/temp/sv/vasista_ct2 1 1000 2037 | तीन सही दो पांच को विषम भिन्न में बदलो\n"}
+,{"stream_name":"stdout","time":5295.300549129,"data":"listen ggle/temp/sv/vasista_ct2 0 1000 2038 | डबल टाइम्स\n"}
+,{"stream_name":"stdout","time":5658.705684743,"data":"listen ggle/temp/sv/vasista_ct2 1 1500 2037 | दापी बराबर स्लैश के\n"}
+,{"stream_name":"stdout","time":5806.804102787,"data":"listen ggle/temp/sv/vasista_ct2 0 1500 2038 | वर्गमूल 144 12\n"}
+,{"stream_name":"stdout","time":6108.516910013,"data":"listen ggle/temp/sv/vasista_ct2 1 2000 2037 | पचास बराबर\n"}
+,{"stream_name":"stdout","time":6307.836568741,"data":"listen ggle/temp/sv/vasista_ct2 0 2000 2038 | एटी का रासायनिक सूत्र लिखो\n"}
+,{"stream_name":"stdout","time":6342.571672992,"data":"==    6341s listen whisper_hindi_vasista done [0, 0]\n"}
+,{"stream_name":"stdout","time":6342.641924965,"data":"==    6341s results whisper_hindi_vasista 5994 rows, 4075 clips heard, 0 errors\n"}
+,{"stream_name":"stderr","time":6357.815004835,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stderr","time":6357.904588249,"data":"httpx.HTTPStatusError: Client error '401 Unauthorized' for url 'https://huggingface.co/ai4bharat/indicwav2vec-hindi/resolve/e746fa3e8de3f6629b9ded29d9c1c565c566f3db/processor_config.json'\n"}
+,{"stream_name":"stderr","time":6357.904624543,"data":"For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401\n"}
+,{"stream_name":"stderr","time":6357.904647059,"data":"\n"}
+,{"stream_name":"stderr","time":6357.904651669,"data":"The above exception was the direct cause of the following exception:\n"}
+,{"stream_name":"stderr","time":6357.904655696,"data":"\n"}
+,{"stream_name":"stderr","time":6357.904659323,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stderr","time":6357.905868026,"data":"  File \"/usr/local/lib/python3.13/dist-packages/transformers/utils/hub.py\", line 537, in cached_files\n"}
+,{"stream_name":"stderr","time":6357.905892455,"data":"    hf_hub_download(\n"}
+,{"stream_name":"stderr","time":6357.905897579,"data":"    ~~~~~~~~~~~~~~~^\n"}
+,{"stream_name":"stderr","time":6357.905901238,"data":"        path_or_repo_id,\n"}
+,{"stream_name":"stderr","time":6357.905905179,"data":"        ^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":6357.905908784,"data":"    ...\u003c10 lines\u003e...\n"}
+,{"stream_name":"stderr","time":6357.905912855,"data":"        tqdm_class=tqdm_class,\n"}
+,{"stream_name":"stderr","time":6357.905916908,"data":"        ^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":6357.905920156,"data":"    )\n"}
+,{"stream_name":"stderr","time":6357.905923287,"data":"    ^\n"}
+,{"stream_name":"stderr","time":6357.905926617,"data":"  File \"/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_validators.py\", line 89, in _inner_fn\n"}
+,{"stream_name":"stderr","time":6357.905930488,"data":"    return fn(*args, **kwargs)\n"}
+,{"stream_name":"stderr","time":6357.905939972,"data":"  File \"/usr/local/lib/python3.13/dist-packages/huggingface_hub/utils/_http.py\", line 266, in _inner\n"}
+,{"stream_name":"stderr","time":6357.905944214,"data":"    return fn(*args, **kwargs)\n"}
+,{"stream_name":"stderr","time":6357.905947727,"data":"  File \"/usr/local/lib/python3.13/dist-packages/huggingface_hub/file_download.py\", line 1047, in hf_hub_download\n"}
+,{"stream_name":"stderr","time":6357.905951762,"data":"    return _hf_hub_download_to_cache_dir(\n"}
+,{"stream_name":"stderr","time":6357.906029656,"data":"        # Destination\n"}
+,{"stream_name":"stderr","time":6357.906204204,"data":"    ...\u003c15 lines\u003e...\n"}
+,{"stream_name":"stderr","time":6357.906251702,"data":"        dry_run=dry_run,\n"}
+,{"stream_name":"stderr","time":6357.906331545,"data":"    )\n"}
+,{"stream_name":"stderr","time":6357.906391693,"data":"  File \"/usr/local/lib/python3.13/dist-packages/huggingface_hub/file_download.py\", line 1194, in _hf_hub_download_to_cache_dir\n"}
+,{"stream_name":"stderr","time":6357.906449133,"data":"    _raise_on_head_call_error(head_call_error, force_download, local_files_only)\n"}
+,{"stream_name":"stderr","time":6357.906527159,"data":"    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":6357.906603139,"data":"  File \"/usr/local/lib/python3.13/dist-packages/huggingface_hub/file_download.py\", line 1953, in _raise_on_head_call_error\n"}
+,{"stream_name":"stderr","time":6357.906664906,"data":"    raise head_call_error\n"}
+,{"stream_name":"stderr","time":6357.906719617,"data":"huggingface_hub.errors.GatedRepoError: 401 Client Error. (Request ID: Root=1-6b2c4121-3f71d8506ca3514317aa636a;5b4bc513-fbff-49fe-a7c2-4d38464ddb79)\n"}
+,{"stream_name":"stderr","time":6357.906818591,"data":"\n"}
+,{"stream_name":"stderr","time":6357.906914449,"data":"Cannot access gated repo for url https://huggingface.co/ai4bharat/indicwav2vec-hindi/resolve/e746fa3e8de3f6629b9ded29d9c1c565c566f3db/processor_config.json.\n"}
+,{"stream_name":"stderr","time":6357.907011565,"data":"Access to model ai4bharat/indicwav2vec-hindi is restricted. You must have access to it and be authenticated to access it. Please log in.\n"}
+,{"stream_name":"stderr","time":6357.907157696,"data":"\n"}
+,{"stream_name":"stderr","time":6357.90728896,"data":"The above exception was the direct cause of the following exception:\n"}
+,{"stream_name":"stderr","time":6357.907367051,"data":"\n"}
+,{"stream_name":"stderr","time":6357.907460486,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stderr","time":6357.907542177,"data":"  File \"/kaggle/temp/sv/ctc.py\", line 14, in \u003cmodule\u003e\n"}
+,{"stream_name":"stderr","time":6357.907600665,"data":"    proc = Wav2Vec2Processor.from_pretrained(\"ai4bharat/indicwav2vec-hindi\")\n"}
+,{"stream_name":"stderr","time":6357.907719689,"data":"  File \"/usr/local/lib/python3.13/dist-packages/transformers/processing_utils.py\", line 1753, in from_pretrained\n"}
+,{"stream_name":"stderr","time":6357.907781211,"data":"    processor_dict, instantiation_kwargs = cls.get_processor_dict(pretrained_model_name_or_path, **kwargs)\n"}
+,{"stream_name":"stderr","time":6357.907860796,"data":"                                           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":6357.907946571,"data":"  File \"/usr/local/lib/python3.13/dist-packages/transformers/processing_utils.py\", line 1310, in get_processor_dict\n"}
+,{"stream_name":"stderr","time":6357.908065439,"data":"    resolved_processor_file = cached_file(\n"}
+,{"stream_name":"stderr","time":6357.908178115,"data":"        pretrained_model_name_or_path,\n"}
+,{"stream_name":"stderr","time":6357.908263589,"data":"    ...\u003c9 lines\u003e...\n"}
+,{"stream_name":"stderr","time":6357.90831284,"data":"        _raise_exceptions_for_missing_entries=False,\n"}
+,{"stream_name":"stderr","time":6357.908375734,"data":"    )\n"}
+,{"stream_name":"stderr","time":6357.908465723,"data":"  File \"/usr/local/lib/python3.13/dist-packages/transformers/utils/hub.py\", line 370, in cached_file\n"}
+,{"stream_name":"stderr","time":6357.908520033,"data":"    file = cached_files(path_or_repo_id=path_or_repo_id, filenames=[filename], **kwargs)\n"}
+,{"stream_name":"stderr","time":6357.90859557,"data":"  File \"/usr/local/lib/python3.13/dist-packages/transformers/utils/hub.py\", line 610, in cached_files\n"}
+,{"stream_name":"stderr","time":6357.908647434,"data":"    raise OSError(\n"}
+,{"stream_name":"stderr","time":6357.908728774,"data":"    ...\u003c2 lines\u003e...\n"}
+,{"stream_name":"stderr","time":6357.908813608,"data":"    ) from e\n"}
+,{"stream_name":"stderr","time":6357.908917281,"data":"OSError: You are trying to access a gated repo.\n"}
+,{"stream_name":"stderr","time":6357.908960738,"data":"Make sure to have access to it at https://huggingface.co/ai4bharat/indicwav2vec-hindi.\n"}
+,{"stream_name":"stderr","time":6357.909044795,"data":"401 Client Error. (Request ID: Root=1-6b2c4121-3f71d8506ca3514317aa636a;5b4bc513-fbff-49fe-a7c2-4d38464ddb79)\n"}
+,{"stream_name":"stderr","time":6357.909096733,"data":"\n"}
+,{"stream_name":"stderr","time":6357.909143974,"data":"Cannot access gated repo for url https://huggingface.co/ai4bharat/indicwav2vec-hindi/resolve/e746fa3e8de3f6629b9ded29d9c1c565c566f3db/processor_config.json.\n"}
+,{"stream_name":"stderr","time":6357.909228798,"data":"Access to model ai4bharat/indicwav2vec-hindi is restricted. You must have access to it and be authenticated to access it. Please log in.\n"}
+,{"stream_name":"stderr","time":6382.986665799,"data":"\rLoading weights:   0%|          | 0/1096 [00:00\u003c?, ?it/s]\rLoading weights:  18%|█▊        | 198/1096 [00:00\u003c00:00, 1942.54it/s]\rLoading weights:  36%|███▌      | 393/1096 [00:00\u003c00:00, 1494.09it/s]\rLoading weights:  57%|█████▋    | 623/1096 [00:00\u003c00:00, 1806.30it/s]\rLoading weights:  80%|████████  | 879/1096 [00:00\u003c00:00, 2070.30it/s]\rLoading weights: 100%|██████████| 1096/1096 [00:00\u003c00:00, 2004.76it/s]\n"}
+,{"stream_name":"stdout","time":6395.06096017,"data":"listen mms_1b_hin 0 4075 | कुल पाँच मीटर प्रति से कणड चाहिए\n"}
+,{"stream_name":"stdout","time":6466.811675335,"data":"listen mms_1b_hin 500 4075 | आठ 0ौ का दस और दो प्रतिशत कितना होगा\n"}
+,{"stream_name":"stdout","time":6538.300771594,"data":"listen mms_1b_hin 1000 4075 | नापलसoसी एलमाइनस आएन\n"}
+,{"stream_name":"stdout","time":6612.224604711,"data":"listen mms_1b_hin 1500 4075 | सिनतीस बराबर एक स्लाश दो\n"}
+,{"stream_name":"stdout","time":6684.655823998,"data":"listen mms_1b_hin 2000 4075 | डबल एसीए एफ टाइनस थी\n"}
+,{"stream_name":"stdout","time":6757.349087758,"data":"listen mms_1b_hin 2500 4075 | सीएसी ऊत्थरी देता है सी ए ओपलसी ओटू\n"}
+,{"stream_name":"stdout","time":6828.476355143,"data":"listen mms_1b_hin 3000 4075 | वर्गमूल एक सौ 4ौालीस बराबर बार है\n"}
+,{"stream_name":"stdout","time":6901.040265745,"data":"listen mms_1b_hin 3500 4075 | दू सौंका पछत्तर पतिशुद कितना होगा\n"}
+,{"stream_name":"stdout","time":6974.01513824,"data":"listen mms_1b_hin 4000 4075 | ए एलतू थी कारासायनिक सूत्र लिखो\n"}
+,{"stream_name":"stdout","time":6985.935274826,"data":"==    6985s listen mms_1b_hin exit 0\n"}
+,{"stream_name":"stdout","time":6986.003419582,"data":"==    6985s results mms_1b_hin 5994 rows, 4075 clips heard, 0 errors\n"}
+,{"stream_name":"stdout","time":6986.004048974,"data":"==    6985s listen indicwav2vec_hin exit 1\n"}
+,{"stream_name":"stdout","time":6986.012190681,"data":"==    6985s results indicwav2vec_hin 0 rows, 0 clips heard, 0 errors\n"}
+,{"stream_name":"stdout","time":6986.012639326,"data":"==    6985s all done\n"}
+,{"stream_name":"stderr","time":6989.772494569,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":6989.772537606,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":6990.047103815,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":6990.047165175,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":6990.943901831,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":6992.101346936,"data":"[NbConvertApp] Writing 446559 bytes to __results__.html\n"}
+]

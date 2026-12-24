@@ -27,6 +27,8 @@ JOBS = {
     "c": dict(nemo=1, llms=[[Q7, 0, [["llm7bfs", "long"]]]], voices={"pratham": ["nemo", "llm7bfs"]}),
     # a model twice the size (4-bit), with 4 and with 24 worked examples
     "d": dict(nemo=0, llms=[[Q14, 1, [["llm14b", "short"], ["llm14bfs", "long"]]]], voices={"pratham": ["llm14b", "llm14bfs"]}),
+    # the 14B model again with 24 examples (its first try ran out of GPU memory), and the voice test of its 4-example text
+    "e": dict(nemo=0, llms=[[Q14, 1, [["llm14bfs", "long"]]]], voices={"pratham": ["llm14b", "llm14bfs"]}),
 }
 
 
@@ -56,6 +58,10 @@ def main():
                               numonly=numbers_only(r["written"]), ours=normalize(r["written"]), ref=r["spoken"]))
             if r["id"] in first:
                 items[-1]["ours_first"] = first[r["id"]]
+    if a.job == "e":              # text the 14B model already wrote in job d
+        done = json.loads((ROOT / "results/d/llm14b.json").read_text())
+        for it in items:
+            it["llm14b"] = done.get(it["raw"], "")
     rnd = random.Random(7)
     pool = [it for it in items if it["raw"] != it["ours"] and it["kind_of_line"] != "noisy"]
     for it in rnd.sample(pool, min(60, len(pool))):
