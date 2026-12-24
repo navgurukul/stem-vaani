@@ -3,7 +3,8 @@
     python3 bench/score_text.py [--style shuddh] [--show] [--pairs]
 
 gold = meaning(reference reading); ours = meaning(normalize(written)). An item passes when the two token lists are equal.
---pairs scores the 778 caption -> spoken pairs from our own chalk-video scripts (bench/wild/video_pairs.tsv) instead.
+--pairs scores caption -> spoken pairs from lesson-video scripts instead (bench/wild/video_pairs.tsv, columns repo, file,
+caption, say). NavGurukul's own 778 pairs are not public, so that file is not in this repo.
 """
 import argparse
 import collections
@@ -31,6 +32,8 @@ def main():
     ap.add_argument("--set", default="items", help="items (the set the rules were tuned on) or heldout (written blind)")
     a = ap.parse_args()
     if a.pairs:
+        if not (HERE / "wild/video_pairs.tsv").exists():
+            raise SystemExit("bench/wild/video_pairs.tsv is not in this repo: the lesson scripts are not public.")
         rows = [dict(id=f"pair-{k}", cat=r["repo"], kind="wild", written=r["caption"], spoken=r["say"])
                 for k, r in enumerate(csv.DictReader(open(HERE / "wild/video_pairs.tsv"), delimiter="\t", quoting=csv.QUOTE_NONE))]
     else:

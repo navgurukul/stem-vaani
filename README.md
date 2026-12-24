@@ -61,7 +61,7 @@ Three sets of lines, each with a reading written by hand, never by the tool.
 | `bench/items.tsv` | 614 | Made from templates in `bench/make_bench.py`. **The rules were tuned on this set.** |
 | `bench/heldout.tsv` | 180 | Written by a separate agent that never saw the rules. Scored once untouched, then used to fix faults. |
 | `bench/heldout2.tsv` | 150 | Written the same way, by a fresh agent, after those fixes. Scored once untouched, then also used to fix faults. |
-| `bench/wild/video_pairs.tsv` | 778 | Real lines from NavGurukul lesson-video scripts: the caption on screen and what a person wrote for the voice. |
+| Lesson-video pairs (**not in this repo**) | 778 | Real lines from NavGurukul lesson-video scripts: the caption on screen and what a person wrote for the voice. The scripts are not public, so this row cannot be re-run from here. |
 
 A line passes when `meaning(our reading)` is the same token list as `meaning(the hand-written reading)`. So
 "प्लस" against "धन", or "ढाई" against "दो सही एक बटा दो", count as the same; a dropped sign or a wrong number
@@ -77,7 +77,7 @@ does not.
 | Blind set 1, first run, untouched | 180 | **90.6%** | 4.2% |
 | Blind set 2, first run, untouched | 150 | **88.7%** | 3.6% |
 | Blind sets after their faults were fixed (no longer blind) | 330 | 100.0% | 0.0% |
-| Real lesson-video scripts: every piece agrees with what a person wrote for the voice | 778 | 96.7% | |
+| Real lesson-video scripts (not in this repo): every piece agrees with what a person wrote for the voice | 778 | 96.7% | |
 
 The honest number for new, unseen lines is about 9 in 10. Each blind set found about 17 faults; all were fixed, and
 the next blind set found a different 17. The saved first-run output is in `bench/heldout_first_run.txt` and
@@ -200,6 +200,5 @@ Run the checks:
 ```bash
 python3 -m unittest discover tests
 python3 bench/score_text.py --set heldout2
-python3 bench/score_text.py --pairs
 python3 bench/score_audio.py results
 ```
