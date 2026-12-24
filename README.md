@@ -201,3 +201,10 @@ python3 -m unittest discover tests
 python3 bench/score_text.py --set heldout2
 python3 bench/score_audio.py results
 ```
+
+## Licence
+
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0), the same as NavGurukul's `stt-tts-lib`. If you change this code and
+offer it to people, including over a network, you must share your changed source under the same licence.
+
+The voices, recognisers and language models used in the tests are not part of this repo and keep their own licences.
