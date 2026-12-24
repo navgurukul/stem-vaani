@@ -763,7 +763,8 @@ class _Step:
                 self.say(",", glue=True)
             self.say(self.w("equals"))
         elif s == "×" or (s in "*·" and self.ends_operand(a) and self.starts_operand(b)):
-            self.say(self.w("times"))
+            water = s == "·" and a and b and a.k == b.k == "chem"
+            self.say("डॉट" if water else self.w("times"))      # Na₂CO₃·10H₂O: water of crystallisation, not a product
         elif s == "÷":
             self.say(self.w("divide"))
         elif s == "/":

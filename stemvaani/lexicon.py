@@ -42,7 +42,7 @@ UNITS = {
     "h": ("घंटा", "घंटे", "h"), "hr": ("घंटा", "घंटे", "h"), "hrs": ("घंटा", "घंटे", "h"),
     "N": ("न्यूटन", None, "newton"), "J": ("जूल", None, "joule"), "kJ": ("किलोजूल", None, "kj"),
     "W": ("वाट", None, "watt"), "kW": ("किलोवाट", None, "kw"), "MW": ("मेगावाट", None, "megawatt"),
-    "kWh": ("किलोवाट घंटा", None, "kwh"), "V": ("वोल्ट", None, "volt"), "kV": ("किलोवोल्ट", None, "kv"),
+    "Wh": ("वाट घंटा", None, "wh"), "kWh": ("किलोवाट घंटा", None, "kwh"), "V": ("वोल्ट", None, "volt"), "kV": ("किलोवोल्ट", None, "kv"),
     "A": ("एम्पियर", None, "ampere"), "mA": ("मिलीएम्पियर", None, "ma"), "Ω": ("ओम", None, "ohm"),
     "Hz": ("हर्ट्ज़", None, "hz"), "kHz": ("किलोहर्ट्ज़", None, "khz"), "Pa": ("पास्कल", None, "pascal"),
     "kPa": ("किलोपास्कल", None, "kpa"), "K": ("केल्विन", None, "kelvin"), "mol": ("मोल", None, "mol"),
