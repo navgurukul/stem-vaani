@@ -85,27 +85,29 @@ the next blind set found a different 17. The saved first-run output is in `bench
 ### Through a real voice and a recogniser
 
 Every line was spoken by a stock Hindi voice and heard back by a speech recogniser. A line passes when the maths
-in the transcript is the same token list as the maths in the hand-written reading. 16,000 clips, three voices,
+in the transcript is the same token list as the maths in the hand-written reading. 17,900 clips, three voices,
 three recognisers, on free Kaggle GPUs (`kaggle/`).
 
 The voice our apps use (Piper `hi_IN-pratham` on sherpa-onnx 1.13.8), heard by Whisper large-v3, all 944 lines:
 
 | Text given to the voice | Lines heard back whole | Token errors | Tuned set (614) | Blind set 1 (180) | Blind set 2 (150) |
 |---|---:|---:|---:|---:|---:|
-| The written line as it is (a stock voice today) | 12.3% | 42.9% | 14.8% | 10.0% | 4.7% |
+| The written line as it is (a stock voice today) | 12.3% | 42.8% | 14.8% | 10.0% | 4.7% |
 | Digits written out as number words, signs left alone | 15.1% | 43.2% | 18.6% | 10.0% | 7.3% |
-| NVIDIA NeMo text processing, Hindi rules | 26.5% | 41.3% | 30.9% | 18.9% | 17.3% |
+| NVIDIA NeMo text processing, Hindi rules | 26.5% | 41.2% | 30.9% | 18.9% | 17.3% |
 | Qwen2.5 1.5B rewrite, 4 examples | 5.2% | 63.5% | 5.2% | 7.2% | 2.7% |
 | Qwen2.5 7B rewrite, 4 examples | 13.2% | 46.6% | 13.5% | 13.9% | 11.3% |
+| Qwen2.5 14B (4-bit) rewrite, 4 examples | 16.7% | 45.1% | 17.9% | 16.7% | 12.0% |
 | Qwen2.5 7B rewrite, 24 examples | 22.4% | 35.9% | 23.1% | 20.6% | 21.3% |
+| Qwen2.5 14B (4-bit) rewrite, 24 examples | 25.7% | 33.1% | 28.2% | 24.4% | 17.3% |
 | **stem-vaani (rules)** | 62.9% | 10.7% | 65.1% | 55.6% | 62.7% |
 | Hand-written reading (the ceiling) | 62.5% | 11.5% | 63.8% | 56.7% | 64.0% |
 
 - **stem-vaani reaches the ceiling of this test**: 62.9% against 62.5% for readings written by hand. The gap to
   100% is the voice and the recogniser slipping, not the text: the hand-written reading loses the same lines.
 - **On the 330 blind lines, with the readings the tool gave before it had seen them**: 186 lines heard back whole
-  (56.4%), against 198 (60.0%) for the hand-written readings, 60 (18.2%) for NeMo, 69 (20.9%) for the 7B model with
-  24 examples, and 25 (7.6%) for the line as written.
+  (56.4%), against 198 (60.0%) for the hand-written readings, 60 (18.2%) for NeMo, 69 (20.9%) for the 7B model and
+  70 (21.2%) for the 14B model with 24 examples, and 25 (7.6%) for the line as written.
 - **A stock voice gets about 1 line in 8 right**, and writing the digits out by hand barely helps (15.1%), because
   the signs, powers, units and formulae are still unread.
 - **NVIDIA NeMo's Hindi rules**, the existing open tool for this job, leave notation unread on 562 of 879 lines
@@ -113,6 +115,7 @@ The voice our apps use (Piper `hi_IN-pratham` on sherpa-onnx 1.13.8), heard by W
   letter by letter.
 - **The open language models get the number words wrong.** `71 - 26 = 45` came back from the 7B model as
   "सत्ताहते माइनस छप्पन, बराबर चौरात्ते". More examples in the prompt help; a bigger model helped less.
+  The best of them, 14B with 24 examples, still turned `1200 का 10 % कितना होगा?` into Chinese.
 
 The same result in every voice and with every recogniser (lines heard back whole):
 
@@ -139,6 +142,7 @@ The language models as text, before any voice, and what they cost:
 | Qwen2.5 7B, 4 examples | 17.7% | 0.90 on two T4 GPUs |
 | Qwen2.5 14B (4-bit), 4 examples | 22.5% | 5.19 on two T4 GPUs |
 | Qwen2.5 7B, 24 examples | 30.9% | 2.38 on two T4 GPUs |
+| Qwen2.5 14B (4-bit), 24 examples | 36.2% | 11.62 on two T4 GPUs |
 | stem-vaani (rules) | 100.0% | 0.00007 on a laptop CPU |
 
 NeMo takes 0.014 seconds a line on a CPU. A model that needs a GPU server and seconds per line cannot run inside an
