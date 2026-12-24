@@ -23,8 +23,7 @@ It was built as an answer to three open problems posted by [bodhan.ai](https://b
 (IIT Madras, AI for Education), on its [text-to-speech page](https://bodhan.ai/research/problems/vertical/tts):
 
 - **O56, a robust STEM text frontend for TTS**: `stemvaani.normalize()`.
-- **O59, a benchmark for code-mixed STEM pronunciation**: `bench/`, 944 lines with hand-written reference readings,
-  and 778 real caption-and-reading pairs from NavGurukul's own lesson videos.
+- **O59, a benchmark for code-mixed STEM pronunciation**: `bench/`, 944 lines with hand-written reference readings.
 - **O78, scoring "STEM safety" by listening back**: `stemvaani.meaning()`, which turns any text or any recogniser's
   transcript into a list of maths tokens, so "did the maths survive the voice?" becomes a yes or no per line.
 
