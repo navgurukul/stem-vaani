@@ -94,8 +94,8 @@ FORMULA_CUES = {"ma": "बल force", "mg": "भार वज़न वजन �
                 "VI": "शक्ति power", "PV": "गैस दाब आयतन gas", "bh": "क्षेत्रफल area", "lb": "क्षेत्रफल area", "vt": "दूरी distance",
                 "ut": "दूरी विस्थापन distance"}
 # a letter after a number is a label, not a unit, behind these: "कक्षा 4 A"
-LABEL_CUES = set("""कक्षा क्लास सेक्शन वर्ग प्रश्न सवाल विकल्प चित्र अध्याय अभ्यास नंबर नम्बर वार्ड ब्लॉक ब्लाक सेक्टर कमरा कमरे सीट फ्लैट फ़्लैट
-प्लेटफ़ॉर्म प्लेटफॉर्म गेट बस सेट टेबल तालिका class section question option figure fig no number block sector room seat flat gate bus set
+LABEL_CUES = set("""कक्षा क्लास सेक्शन प्रश्न सवाल विकल्प चित्र अध्याय अभ्यास नंबर नम्बर वार्ड ब्लॉक ब्लाक सेक्टर कमरा कमरे सीट फ्लैट फ़्लैट
+प्लेटफ़ॉर्म प्लेटफॉर्म गेट सेट टेबल तालिका class section question option figure fig no number block sector room seat flat gate bus set
 table grade ex exercise chapter part""".split())
 THOUSAND_CUES = set("""followers follower subscribers subscriber views likes फ़ॉलोअर फॉलोअर फ़ॉलोअर्स फॉलोअर्स सब्सक्राइबर सब्सक्राइबर्स व्यूज़ व्यूज
 लाइक लाइक्स रुपये रुपए सैलरी salary रन run""".split())
