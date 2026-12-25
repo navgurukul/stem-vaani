@@ -71,7 +71,7 @@ PHRASES = [(plain(a), b) for a, b in [
     ("लेस दैन", "<"), ("ग्रेटर दैन", ">"), ("less than", "<"), ("greater than", ">"), ("से छोटा", "<"), ("से बड़ा", ">"),
     ("का वर्ग", "^ 2"), ("का घन", "^ 3"), ("वर्ग मूल", "sqrt"), ("घन मूल", "cbrt"),
     ("ब्रैकेट बंद", ""), ("कोष्ठक बंद", ""), ("के अंदर", ""), ("एल एन", "ln"),
-    ("इलेक्ट्रॉन वोल्ट", "ev"), ("किलोवाट घंटा", "kwh"),
+    ("इलेक्ट्रॉन वोल्ट", "ev"), ("किलोवाट घंटा", "kwh"), ("किलो इलेक्ट्रॉन वोल्ट", "kev"), ("मेगा इलेक्ट्रॉन वोल्ट", "mev"),
 ]]
 PHRASES.sort(key=lambda p: -len(p[0]))
 
@@ -123,10 +123,16 @@ _add("log", "लॉग", "लोग")
 for _ch, (_said, _tok) in L.GREEK.items():
     _add(_tok, _said, _ch, _tok)
 _add("pi", "पाय", "पाइ")
+# symbols that in small letters are a word or a product ("na", "mv"): known by their Hindi name only
+_NOT_WORDS = {"mV", "mW", "GW", "mJ", "MJ", "kN", "ms", "ns", "nF", "pF", "mF", "nC", "mC", "nA", "dm"}
 for _sym, (_one, _many, _tok) in L.UNITS.items():
     _add(_tok, _one, *([_many] if _many else []))
-    if len(_sym) > 1:
+    if len(_sym) > 1 and _sym not in _NOT_WORDS:
         WORD.setdefault(plain(_sym), _tok)
+for _u, _said in L.MICRO.items():
+    _add("micro" + _u.lower(), _said, "μ" + _u)
+for _u, _said in L.OHMS.items():
+    _add(_u + "ohm", _said)
 _add("h", "घंटा", "घंटे", "घंटों", "घण्टा", "घण्टे", "आवर", "hour", "hours")
 _add("s", "सेकंड", "सेकेंड", "सेकण्ड", "second", "seconds")
 _add("min", "मिनट", "मिनिट", "minute", "minutes")
@@ -170,7 +176,7 @@ HEARD = {plain(a): plain(b) for a, b in {
     "छै": "छह", "चह": "छह", "आथ": "आठ", "आट": "आठ", "तीम": "तीन", "थरी": "थ्री", "लाग": "लॉग", "एकस": "एक्स",
     "करूर": "करोड़", "करोर": "करोड़", "करूड": "करोड़", "पेनतालीस": "पैंतालीस", "पेनतीस": "पैंतीस", "पेंथालीस": "पैंतालीस",
 }.items()}
-PREFIXES = {plain(w) for w in ("किलो", "सेंटी", "सेन्टी", "मिली", "माइक्रो", "मेगा", "नैनो", "डेसी", "वर्ग", "घन")}
+PREFIXES = {plain(w) for w in ("किलो", "सेंटी", "सेन्टी", "मिली", "माइक्रो", "मेगा", "गीगा", "नैनो", "पिको", "डेसी", "वर्ग", "घन")}
 SPECIAL = {plain(w) for w in ("आधा", "आधे", "आधी", "हाफ", "चौथाई", "तिहाई", "साथ", "बारे", "दोनों", "तीनों", "चारों")}
 
 

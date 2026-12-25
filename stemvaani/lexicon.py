@@ -54,11 +54,57 @@ UNITS = {
     "inch": ("इंच", None, "inch"), "kmph": ("किलोमीटर प्रति घंटा", None, "km per h"),
     "GB": ("जी बी", None, "g b"), "MB": ("एम बी", None, "m b"), "KB": ("के बी", None, "k b"),
     "cc": ("सी सी", None, "c c"),
+    "MHz": ("मेगाहर्ट्ज़", None, "mhz"), "GHz": ("गीगाहर्ट्ज़", None, "ghz"), "MPa": ("मेगापास्कल", None, "mpa"),
+    "mV": ("मिलीवोल्ट", None, "mv"), "mW": ("मिलीवाट", None, "mw"), "GW": ("गीगावाट", None, "gw"), "mJ": ("मिलीजूल", None, "mj"),
+    "MJ": ("मेगाजूल", None, "mjoule"), "kN": ("किलोन्यूटन", None, "kn"), "ms": ("मिलीसेकंड", None, "ms"),
+    "ns": ("नैनोसेकंड", None, "ns"), "nF": ("नैनोफ़ैरड", None, "nf"), "pF": ("पिकोफ़ैरड", None, "pf"), "mF": ("मिलीफ़ैरड", None, "mf"),
+    "nC": ("नैनोकूलॉम", None, "nc"), "mC": ("मिलीकूलॉम", None, "mc"), "nA": ("नैनोएम्पियर", None, "na"),
+    "keV": ("किलो इलेक्ट्रॉन वोल्ट", None, "kev"), "MeV": ("मेगा इलेक्ट्रॉन वोल्ट", None, "mev"), "dm": ("डेसीमीटर", None, "dm"),
 }
+# μ and the unit stuck to it; after a number they are always micro-, with no number only those that are no product (μg is friction × g)
+MICRO = {"m": "माइक्रोमीटर", "g": "माइक्रोग्राम", "s": "माइक्रोसेकंड", "L": "माइक्रोलीटर", "l": "माइक्रोलीटर", "A": "माइक्रोएम्पियर",
+         "V": "माइक्रोवोल्ट", "W": "माइक्रोवाट", "F": "माइक्रोफ़ैरड", "C": "माइक्रोकूलॉम", "J": "माइक्रोजूल"}
+MICRO_ALONE = set("mLAVF")
+OHMS = {"k": "किलोओम", "M": "मेगाओम", "m": "मिलीओम"}
 # a lone letter is a unit only when the number and the text around it say so (5 m is five metres, 5m + 3 is algebra)
 LONE_UNITS = set("mgslLhNJWVAKCM")
 # these may be read as units even with no number in front: "दूरी (km में)"
-BARE_UNITS = {"km", "cm", "mm", "kg", "mg", "ml", "mL", "kmph", "kWh", "Hz"}
+BARE_UNITS = {"km", "cm", "mm", "kg", "mg", "ml", "mL", "kmph", "kWh", "Hz", "kHz", "MHz", "GHz", "kPa", "MPa", "kW", "MW", "kJ",
+              "mA", "mV", "nm", "eV", "mol"}
+# units of one letter over another: read as units with no number in front ("चाल m/s में"); any other pair is a fraction
+BARE_PAIRS = {("m", "s"), ("m", "h"), ("m", "min"), ("g", "L"), ("g", "l"), ("g", "mL"), ("g", "ml"), ("g", "cm"), ("g", "mol"),
+              ("J", "kg"), ("J", "s"), ("J", "g"), ("J", "mol"), ("N", "m"), ("N", "C"), ("N", "kg"), ("N", "cm"), ("N", "mm"),
+              ("V", "m"), ("C", "s"), ("W", "m"), ("L", "min"), ("l", "min"), ("L", "s"), ("L", "h")}
+
+# Hindi unit names and what they measure: a slash between two kinds is "per" (किलोमीटर/लीटर), within one kind it is "or" (मीटर/सेंटीमीटर)
+HINDI_UNITS = {w: kind for kind, words in {
+    "length": "किलोमीटर किमी मीटर मी सेंटीमीटर सेमी मिलीमीटर मिमी मील फुट फ़ुट इंच",
+    "mass": "किलोग्राम किलो किग्रा ग्राम मिलीग्राम क्विंटल टन", "volume": "लीटर मिलीलीटर मिली गैलन",
+    "time": "घंटा घंटे सेकंड सेकेंड सेकण्ड मिनट", "money": "रुपये रुपए रुपया रु ₹ पैसे", "amount": "मोल", "force": "न्यूटन",
+    "energy": "जूल कैलोरी", "charge": "कूलॉम", "voltage": "वोल्ट"}.items() for w in words.split()}
+PERIODS = set("दिन सप्ताह हफ़्ता हफ्ता हफ़्ते हफ्ते महीना महीने माह साल वर्ष".split())
+# these pairs are "per" even with no number in front; the rest ("ग्राम/लीटर") need one, or a word such as घनत्व
+SURE_PER = {("length", "time"), ("length", "volume"), ("volume", "time"), ("money", "mass"), ("money", "volume"), ("money", "length"),
+            ("money", "time"), ("energy", "mass"), ("energy", "time"), ("force", "charge"), ("charge", "time")}
+RATE_CUES = set("घनत्व सांद्रता दर माइलेज चाल वेग गति density rate speed".split())
+
+# products of letters that no word looks like; and those that need a word of their subject near them
+FORMULA_WORDS = {"mgh", "nRT", "qvB", "lbh"}
+FORMULA_CUES = {"ma": "बल force", "mg": "भार वज़न वजन बल weight force", "mv": "संवेग momentum", "IR": "विभव विभवांतर वोल्टेज voltage ओम",
+                "VI": "शक्ति power", "PV": "गैस दाब आयतन gas", "bh": "क्षेत्रफल area", "lb": "क्षेत्रफल area", "vt": "दूरी distance",
+                "ut": "दूरी विस्थापन distance"}
+# a letter after a number is a label, not a unit, behind these: "कक्षा 4 A"
+LABEL_CUES = set("""कक्षा क्लास सेक्शन वर्ग प्रश्न सवाल विकल्प चित्र अध्याय अभ्यास नंबर नम्बर वार्ड ब्लॉक ब्लाक सेक्टर कमरा कमरे सीट फ्लैट फ़्लैट
+प्लेटफ़ॉर्म प्लेटफॉर्म गेट बस सेट टेबल तालिका class section question option figure fig no number block sector room seat flat gate bus set
+table grade ex exercise chapter part""".split())
+THOUSAND_CUES = set("""followers follower subscribers subscriber views likes फ़ॉलोअर फॉलोअर फ़ॉलोअर्स फॉलोअर्स सब्सक्राइबर सब्सक्राइबर्स व्यूज़ व्यूज
+लाइक लाइक्स रुपये रुपए सैलरी salary रन run""".split())
+OHM_CUES = set("प्रतिरोध प्रतिरोधकता ओम मात्रक इकाई यूनिट resistance resistor ohm unit".split())
+# what "8m" at the end of 3m + 5m = 8m is: metres when the line measures something, a term of an expression otherwise
+MEASURE_CUES = {"m": "लंबाई लम्बाई लंबी लम्बी लंबा लम्बा दूरी दूर ऊँचाई ऊंचाई चौड़ाई गहराई रस्सी कपड़ा तार परिमाप length distance rope height",
+                "g": "द्रव्यमान वज़न वजन भार भारी mass weight", "l": "पानी दूध तेल धारिता आयतन water milk volume",
+                "s": "समय सेकंड अवधि time", "h": "समय घंटे घंटा अवधि time"}
+MEASURE_CUES["L"] = MEASURE_CUES["l"]
 
 FUNCTIONS = {"sin": "साइन", "cos": "कॉस", "tan": "टैन", "cot": "कॉट", "sec": "सेक", "cosec": "कोसेक", "csc": "कोसेक",
              "log": "लॉग", "ln": "एल एन", "lim": "लिमिट"}

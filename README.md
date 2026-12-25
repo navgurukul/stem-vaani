@@ -51,6 +51,11 @@ ions and reaction arrows. It also has to decide what a sign means from what is a
 "times", a dash as minus or as "to", a slash as a fraction or as "or", `!` as a factorial or as an exclamation,
 `He` as helium or as an English word.
 
+A letter or a slash that can mean two things is decided by the words of the line: `3m + 5m = 8m` is algebra unless the
+line measures something (रस्सी, लंबाई), `4 A` is amperes but not in `कक्षा 4 A`, `Ω` is ओम beside प्रतिरोध or मात्रक, and
+`किलोमीटर/लीटर` is "प्रति" while `मीटर/सेंटीमीटर` is "या". When you hand over only a piece cut out of a sentence, pass the
+sentence too: `normalize("Ω", around=sentence)`.
+
 ## How it is tested
 
 Three sets of lines, each with a reading written by hand, never by the tool.
@@ -167,6 +172,8 @@ nothing here says how the readings sound to a person.
   on that.
 - **Words in Roman script are left as they are** ("area nikalo" stays Roman). Turning Roman Hindi into Devanagari
   is another problem (bodhan's O58 and O30).
+- **Some pairs stay a guess.** `ग्राम/लीटर` with no number and no word such as घनत्व is read "या", `ma` or `mv` is read as
+  a product only beside its subject (बल, संवेग), and `5 K` is kelvin unless the line speaks of followers, views or rupees.
 - **Numbers inside English sentences** are read in Hindi ("in 2023" becomes "दो हज़ार तेईस"), where a speaker
   might say them in English.
 - **Style is a choice.** Chemical formulae are read letter by letter with English digit names (एच टू ओ), and
