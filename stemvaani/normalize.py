@@ -9,6 +9,7 @@ Rules only, no model, no dependencies: it runs on a phone before the voice does.
 left alone. style="classroom" says what a Hindi-medium teacher says (प्लस, स्क्वेयर, रूट); style="shuddh" uses the
 textbook's Hindi terms (धन, का वर्ग, वर्गमूल).
 """
+import functools
 import re
 import unicodedata
 
@@ -223,11 +224,16 @@ EN_ORD = {"st", "nd", "rd", "th"}
 ORD_STEM = {1: "पहल", 2: "दूसर", 3: "तीसर", 4: "चौथ", 6: "छठ"}
 
 
+@functools.lru_cache(maxsize=None)
+def _cue_words(words):
+    return frozenset(unicodedata.normalize("NFC", words).lower().split())
+
+
 TYPED_GREEK = {"pi": "π", "theta": "θ", "alpha": "α", "beta": "β"}
 
 
 class _Step:
-    def __init__(self, text, style):
+    def __init__(self, text, style, around=""):
         self.col = 1 if style == "shuddh" else 0
         self.t = tokens(canon(text))
         self.n = len(self.t)
@@ -244,6 +250,7 @@ class _Step:
                         for t in self.t)
         self.coord = 0
         self.factorial = False
+        self.words = set(re.findall(r"[a-z]+|[\u0900-\u0963]+", unicodedata.normalize("NFC", text + " " + around).lower()))
 
     # -- small helpers
     def w(self, key):
@@ -321,6 +328,39 @@ class _Step:
             if self.t[j].s in words or self.t[j].s.lower() in words:
                 return True
         return False
+
+    def cue(self, words):
+        """Is one of these words in the line?"""
+        return not self.words.isdisjoint(_cue_words(words if isinstance(words, str) else " ".join(words)))
+
+    def label(self, j):
+        """Is the capital letter at j, after a number, a name and not a unit? कक्षा 4 A; 5 K followers."""
+        t, num, before = self.t[j], self.at(j - 1), self.at(j - 2)
+        if not (t.k == "lat" and len(t.s) == 1 and t.s.isupper() and num and num.k == "num"):
+            return False
+        if self.op(j - 2, ".:-"):
+            before = self.at(j - 3)
+        return bool(before and before.s.lower() in L.LABEL_CUES) or (t.s == "K" and self.cue(L.THOUSAND_CUES))
+
+    def like_terms(self, j):
+        """The letter at j is stuck to a number in a sum of terms with that same letter: 3m + 5m = 8m. "unit" when the line
+        measures something, "var" when not, None when there is no such sum."""
+        t = self.t[j]
+        if t.k != "lat" or len(t.s) != 1 or t.sp or not self.at(j - 1) or self.t[j - 1].k != "num":
+            return None
+        term = lambda k: self.at(k) and self.at(k + 1) and self.t[k].k == "num" and self.t[k + 1].k == "lat" \
+            and self.t[k + 1].s == t.s and not self.t[k + 1].sp
+        lo = hi = j - 1
+        joins = lambda k: self.op(k, "+-−=")
+        while joins(lo - 1) and term(lo - 3):
+            lo -= 3
+        while joins(hi + 2) and term(hi + 3):
+            hi += 3
+        if lo == hi or not any(self.op(k, "+-−") for k in range(lo, hi)):
+            return None
+        if joins(lo - 1) and lo > 1 or joins(hi + 2):               # the sum goes on with something else: algebra
+            return "var"
+        return "unit" if self.cue(L.MEASURE_CUES.get(t.s, "")) else "var"
 
     # -- numbers
     def int_at(self, i):
@@ -443,8 +483,11 @@ class _Step:
             return None
         if t.k == "grk" and t.s == "Ω":
             return "ओम", None, j + 1
-        if t.k == "grk" and t.s == "μ" and self.at(j + 1) and not self.t[j + 1].sp and self.t[j + 1].s in ("m", "g", "s", "L", "l"):
-            return "माइक्रो" + L.UNITS[self.t[j + 1].s][0], None, j + 2
+        nx = self.at(j + 1)
+        if t.k == "grk" and t.s == "μ" and nx and not nx.sp and nx.s in L.MICRO:
+            return L.MICRO[nx.s], None, j + 2
+        if t.k == "lat" and t.s in L.OHMS and nx and nx.s == "Ω" and not nx.sp:
+            return L.OHMS[t.s], None, j + 2
         if t.k == "op" and t.s == "°":
             nx = self.at(j + 1)
             if nx and nx.k == "lat" and nx.s in ("C", "F", "c") and (not nx.sp or nx.s != "c"):
@@ -482,9 +525,12 @@ class _Step:
         """Words for the unit expression at j (km/h, m/s^2, °C) and the index after it; None if j is no unit."""
         t = self.at(j)
         got = self.unit_atom(j)
-        if not got:
+        if not got or self.label(j):
             return None
-        if t.k == "lat" and len(t.s) == 1 and (t.s in L.LONE_UNITS or t.s in "vaw") and not (self.elec and t.s in "VAvaw"):
+        like = self.like_terms(j)
+        if like == "var":
+            return None
+        if like != "unit" and got[2] == j + 1 and t.k == "lat" and len(t.s) == 1 and (t.s in L.LONE_UNITS or t.s in "vaw") and not (self.elec and t.s in "VAvaw"):
             nx = self.at(j + 1)
             slash_unit = self.op(j + 1, "/") and self.unit_atom(j + 2)
             if not t.sp and not slash_unit and nx and ((nx.k == "op" and nx.s in "+-−=^×*") or nx.k in ("lat", "num", "grk")):
@@ -543,6 +589,10 @@ class _Step:
     def letters(self, s):
         return " ".join(L.LETTERS[c] for c in s.lower() if c in L.LETTERS)
 
+    def plain_side(self, x):
+        """Nothing, a word or a mark: no notation on this side."""
+        return x is None or x.k == "dev" or (x.k == "op" and x.s in "(),.।:;/") or (x.k == "lat" and len(x.s) >= 4 and x.s not in L.UNITS)
+
     def math_side(self, i):
         t, a, b = self.t[i], self.at(i - 1), self.at(i + 1)
         if a and a.k == "num" and not t.sp:
@@ -591,10 +641,21 @@ class _Step:
         if s in L.ABBREVIATIONS:
             self.say(self.letters(s))
             return i + 1
+        if b and b.s == "/" and not b.sp and self.at(i + 2) and not self.t[i + 2].sp and (s, self.t[i + 2].s) in L.BARE_PAIRS:
+            got = self.unit(i, True)
+            end = self.at(got[1]) if got else None
+            if got and self.plain_side(a) and self.plain_side(end):
+                self.say(got[0])
+                return got[1]
+        if s in L.OHMS and b and b.s == "Ω" and not b.sp:
+            self.say(L.OHMS[s])
+            return i + 2
+        if s in L.FORMULA_WORDS or (s in L.FORMULA_CUES and self.cue(L.FORMULA_CUES[s]) and self.plain_side(a) and self.plain_side(b)
+                                    and not (b and b.s == "में")):
+            self.say(self.letters(s))
+            return i + 1
         if s in L.BARE_UNITS or (s in L.UNITS and len(s) > 1 and self.op(i + 1, "/") and self.unit_atom(i + 2)):
-            plain_side = lambda x: x is None or x.k == "dev" or (x.k == "op" and x.s in "(),.।:;/") \
-                or (x.k == "lat" and len(x.s) >= 4 and x.s not in L.UNITS)
-            if plain_side(a) and plain_side(b):
+            if self.plain_side(a) and self.plain_side(b):
                 got = self.unit(i, True)
                 if got:
                     self.say(got[0])
@@ -730,13 +791,28 @@ class _Step:
         self.copy(t)
         return i + 1
 
+    def per(self, i):
+        """A slash between two Hindi unit names of different kinds: 20 किलोमीटर/लीटर, चाल मीटर/सेकंड में."""
+        a, b, before = self.at(i - 1), self.at(i + 1), self.at(i - 2)
+        if not (a and b and a.k == b.k == "dev") or self.t[i].sp or b.sp:
+            return False
+        if b.s in ("वर्ग", "घन") and self.at(i + 2):
+            b = self.t[i + 2]
+        one, two = (L.HINDI_UNITS.get(unicodedata.normalize("NFC", x.s)) for x in (a, b))
+        counted = bool(before) and before.k == "num"
+        if one and b.s in L.PERIODS:
+            return counted
+        return bool(one and two and one != two and (counted or (one, two) in L.SURE_PER or self.cue(L.RATE_CUES)))
+
     def slash(self, i):
         t, a, b = self.t[i], self.at(i - 1), self.at(i + 1)
         if self.ends_operand(a) and self.starts_operand(b) and (a.k != "lat" or len(a.s) <= 3) and (b.k != "lat" or len(b.s) <= 3):
             spaced = t.sp and b.sp
             self.say(self.w("divide") if spaced else self.w("over"))
             return i + 1
-        if self.in_equation(i):
+        if self.per(i):
+            self.say("प्रति")
+        elif self.in_equation(i):
             self.say(self.w("divide") if t.sp and b and b.sp and a and a.k == "num" else self.w("over"))
         else:
             self.say("या")
@@ -852,6 +928,12 @@ class _Step:
             elif t.k == "grk":
                 got = self.unit(i, False) if t.s == "Ω" and self.at(i - 1) and self.t[i - 1].k == "num" else None
                 nx = self.at(i + 1)
+                if t.s == "Ω" and not got and self.cue(L.OHM_CUES):
+                    got = ("ओम",)
+                if t.s == "μ" and nx and not nx.sp and self.plain_side(self.at(i - 1)) and nx.s in L.MICRO_ALONE and self.plain_side(self.at(i + 2)):
+                    self.say(L.MICRO[nx.s])
+                    i += 2
+                    continue
                 if t.s == "Δ" and nx and nx.k == "lat" and len(nx.s) == 3 and nx.s.isupper() and not nx.sp:
                     got = ("त्रिभुज",)
                 self.say(got[0] if got else L.GREEK.get(t.s, (t.s,))[0])
@@ -894,9 +976,10 @@ def has_op_outside(inner):
     return False
 
 
-def normalize(text: str, style: str = "classroom") -> str:
-    """Notation in text -> speakable Hindi. Line breaks are kept."""
-    return "\n".join(_Step(line, style).run() if line.strip() else line for line in text.split("\n"))
+def normalize(text: str, style: str = "classroom", around: str = "") -> str:
+    """Notation in text -> speakable Hindi. Line breaks are kept. around: the sentence, when text is only a piece cut out of it;
+    its words help to tell a unit from a letter (प्रतिरोध Ω, कपड़ा 3m + 5m = 8m)."""
+    return "\n".join(_Step(line, style, around).run() if line.strip() else line for line in text.split("\n"))
 
 
 def pieces(text: str, style: str = "classroom"):
