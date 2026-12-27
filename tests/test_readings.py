@@ -29,6 +29,21 @@ READINGS = {
     "धारा 4 A है": "धारा चार एम्पियर है",
     "धारा बस 4 A है": "धारा बस चार एम्पियर है",
     "कक्षा 4 A में": "कक्षा चार ए में",
+    # a sign or a letter with no formula around it
+    "= का मतलब बराबर है": "बराबर का मतलब बराबर है",
+    "यहाँ × मत लिखो": "यहाँ गुणा मत लिखो",
+    "बिंदु A और B को मिलाओ": "बिंदु ए और बी को मिलाओ",
+    "रेखा y-अक्ष को 2 पर काटती है": "रेखा वाई-अक्ष को दो पर काटती है",
+    "योगफल −b/a और गुणनफल c/a": "योगफल माइनस बी बटा ए और गुणनफल सी बटा ए",
+    "2S में से S घटाओ": "दो एस में से एस घटाओ",
+    "f(a) निकालो": "एफ़ ऑफ़ ए निकालो",
+    # one rupee, one hour: the form before का, में, से
+    "₹1 डालो": "एक रुपया डालो",
+    "सिर्फ़ ₹1 का फ़र्क": "सिर्फ़ एक रुपये का फ़र्क",
+    "₹1 में मिलेगा": "एक रुपये में मिलेगा",
+    "₹1.50 का": "एक रुपये पचास पैसे का",
+    "Rs 1 से ज़्यादा": "एक रुपये से ज़्यादा",
+    "1 h में पहुँचे": "एक घंटे में पहुँचे",
     "P(3, −2) और Q(−1, 4) के बीच की दूरी": "पी तीन कॉमा माइनस दो और क्यू माइनस एक कॉमा चार के बीच की दूरी",
 }
 
@@ -45,6 +60,20 @@ class Readings(unittest.TestCase):
     def test_the_sentence_around_a_piece_helps(self):
         self.assertEqual(normalize("Ω"), "ओमेगा")
         self.assertEqual(normalize("Ω", around="प्रतिरोध को Ω में नापते हैं"), "ओम")
+
+    def test_a_letter_that_is_no_unit_here(self):
+        """3m can be metres or three times m. Nothing in the line says which, so whoever calls says it."""
+        self.assertEqual(normalize("हम 3m लिखते हैं"), "हम तीन मीटर लिखते हैं")
+        self.assertEqual(normalize("हम 3m लिखते हैं", letters="m"), "हम तीन एम लिखते हैं")
+        self.assertEqual(normalize("अब 5m + 5 का मान 55 है, पर 10m का 100", letters="m"),
+                         "अब पाँच एम प्लस पाँच का मान पचपन है, पर दस एम का एक सौ")
+        self.assertEqual(normalize("3m और 5 cm", letters="m"), "तीन एम और पाँच सेंटीमीटर")
+        self.assertEqual(normalize("2 m लो", letters="m"), "दो एम लो")
+        self.assertEqual(normalize("m² का मान", letters="m"), "एम स्क्वेयर का मान")
+        self.assertEqual(normalize("5 m/s", letters="m"), "पाँच एम बटा एस")
+        self.assertEqual(normalize("5 mL पानी", letters="m"), "पाँच मिलीलीटर पानी")
+        self.assertEqual(normalize("4g और 5s", letters="gs"), "चार जी और पाँच एस")
+        self.assertEqual(normalize("5 M लो और 3m कपड़ा", letters="M"), normalize("5 M लो", letters="M") + " और तीन मीटर कपड़ा")
 
     def test_shuddh_style(self):
         self.assertEqual(normalize("x² − 5x + 6 = 0", style="shuddh"), "एक्स का वर्ग ऋण पाँच एक्स धन छह, बराबर शून्य")

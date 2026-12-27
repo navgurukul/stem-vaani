@@ -56,6 +56,10 @@ line measures something (रस्सी, लंबाई), `4 A` is amperes but
 `किलोमीटर/लीटर` is "प्रति" while `मीटर/सेंटीमीटर` is "या". When you hand over only a piece cut out of a sentence, pass the
 sentence too: `normalize("Ω", around=sentence)`.
 
+A lone `3m` is metres, because that is what it usually is. In an algebra lesson it can be three times m, and nothing in
+the line says so. Then say it yourself: `normalize("हम 3m लिखते हैं", letters="m")` reads `m` as a letter all through
+the text (हम तीन एम लिखते हैं) and leaves every other unit alone.
+
 ## How it is tested
 
 Three sets of lines, each with a reading written by hand, never by the tool.
