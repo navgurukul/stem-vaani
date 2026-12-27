@@ -107,6 +107,12 @@ MEASURE_CUES = {"m": "लंबाई लम्बाई लंबी लम्�
                 "g": "द्रव्यमान वज़न वजन भार भारी mass weight", "l": "पानी दूध तेल धारिता आयतन water milk volume",
                 "s": "समय सेकंड अवधि time", "h": "समय घंटे घंटा अवधि time"}
 MEASURE_CUES["L"] = MEASURE_CUES["l"]
+MEASURE_CUES.update({
+    "A": "धारा करंट current ammeter अमीटर", "V": "वोल्टेज विभव विभवांतर बैटरी सेल voltage battery", "N": "बल force",
+    "W": "शक्ति बल्ब हीटर power bulb", "J": "ऊर्जा कार्य energy work", "K": "तापमान ताप temperature", "C": "आवेश charge",
+    "M": "विलयन सांद्रता molarity solution"})
+# "m निकालो", "m का मान": the letter is a number to be found
+FIND_CUES = set("निकालो निकालें निकालिए निकालना निकालते ज्ञात बताओ बताइए पता find solve".split())
 
 FUNCTIONS = {"sin": "साइन", "cos": "कॉस", "tan": "टैन", "cot": "कॉट", "sec": "सेक", "cosec": "कोसेक", "csc": "कोसेक",
              "log": "लॉग", "ln": "एल एन", "lim": "लिमिट"}

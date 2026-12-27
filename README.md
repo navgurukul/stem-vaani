@@ -56,9 +56,16 @@ line measures something (रस्सी, लंबाई), `4 A` is amperes but
 `किलोमीटर/लीटर` is "प्रति" while `मीटर/सेंटीमीटर` is "या". When you hand over only a piece cut out of a sentence, pass the
 sentence too: `normalize("Ω", around=sentence)`.
 
-A lone `3m` is metres, because that is what it usually is. In an algebra lesson it can be three times m, and nothing in
-the line says so. Then say it yourself: `normalize("हम 3m लिखते हैं", letters="m")` reads `m` as a letter all through
-the text (हम तीन एम लिखते हैं) and leaves every other unit alone.
+`3m` can be three metres or three times m. This is how it is decided, and the same for `g s l h A V N W J`:
+
+1. The line uses the letter as a number (`m = 4`, `m का मान`, `m निकालो`, `3m + 5`): it is the letter.
+2. The line measures something with that unit (रस्सी, लंबाई, कपड़ा): it is the unit, whatever the caller says.
+3. Neither: the caller can say it. `normalize("हम 3m लिखते हैं", letters="m")` gives हम तीन एम लिखते हैं; without `letters` it is
+   metres. Say it line by line, not for a whole lesson.
+4. Both, or neither with nothing said by the caller: the reading is a guess. `doubtful(line)` lists these, for a person to
+   decide before the line is recorded: `doubtful("हम 3m लिखते हैं")` gives `[('3m', 'neither')]`.
+
+A number written apart from its letter (`3 m`) is a unit unless the caller says otherwise.
 
 ## How it is tested
 
@@ -169,7 +176,8 @@ nothing here says how the readings sound to a person.
 
 ## Limits, said plainly
 
-- **Hindi only.** The frontend and the listener share one set of Hindi tables. Another language needs its own
+- **Hindi only. Marathi is not covered**, although it is written in the same script: a Marathi line would get Hindi number
+  words and Hindi unit names. The frontend and the listener share one set of Hindi tables. Another language needs its own
   number words, unit names and classroom words; the code that decides what a sign means would carry over.
 - **The listener and the frontend share tables**, so the text-level score cannot catch a word that both get wrong
   in the same way. The audio-level test (a real voice, an outside recogniser) and people listening are the checks
@@ -198,7 +206,7 @@ nothing here says how the readings sound to a person.
 ## Files
 
 ```
-stemvaani/normalize.py    the text step: normalize(text, style) and pieces(text, style)
+stemvaani/normalize.py    the text step: normalize(text, style), doubtful(text) and pieces(text, style)
 stemvaani/listen.py       the listener: meaning(text) and compare(want, heard)
 stemvaani/numbers_hi.py   Hindi number words, years, ordinals, halves and quarters
 stemvaani/lexicon.py      letters, units, functions, elements, formulae, cue words
