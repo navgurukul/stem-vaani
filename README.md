@@ -59,13 +59,15 @@ sentence too: `normalize("Ω", around=sentence)`.
 `3m` can be three metres or three times m. This is how it is decided, and the same for `g s l h A V N W J`:
 
 1. The line uses the letter as a number (`m = 4`, `m का मान`, `m निकालो`, `3m + 5`): it is the letter.
-2. The line measures something with that unit (रस्सी, लंबाई, कपड़ा): it is the unit, whatever the caller says.
+2. The line measures something with that unit (रस्सी, लंबाई, कपड़ा; क्षेत्रफल for `12m²`, आयतन for `8m³`): it is the unit,
+   whatever the caller says.
 3. Neither: the caller can say it. `normalize("हम 3m लिखते हैं", letters="m")` gives हम तीन एम लिखते हैं; without `letters` it is
    metres. Say it line by line, not for a whole lesson.
 4. Both, or neither with nothing said by the caller: the reading is a guess. `doubtful(line)` lists these, for a person to
    decide before the line is recorded: `doubtful("हम 3m लिखते हैं")` gives `[('3m', 'neither')]`.
 
-A number written apart from its letter (`3 m`) is a unit unless the caller says otherwise.
+`m = 2, h = 5m` has clues for both too, since `h` is usually a height. A number written apart from its letter (`3 m`) is a unit
+unless the caller says otherwise. `12m²` alone, with no such word, is read as the letter and is not listed.
 
 ## How it is tested
 

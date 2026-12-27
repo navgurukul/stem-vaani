@@ -369,8 +369,17 @@ class _Step:
         t, nx = self.at(k), self.at(k + 1)
         return bool(t) and t.k == "num" and not (nx and (nx.s in L.UNITS or nx.s in L.HINDI_UNITS or nx.s in ("%", "°", "Ω", "μ")))
 
+    def raised(self, j):
+        """(the power on the letter at j, the index after it): "2" for m², m^2 and m2, "1" for a bare m."""
+        nx, two = self.at(j + 1), self.at(j + 2)
+        if self.op(j + 1, "^") and two:
+            return two.s, j + 3
+        if nx and nx.k == "num" and not nx.sp and nx.s in ("2", "3") and not (two and not two.sp and two.k in ("num", "lat")):
+            return nx.s, j + 2
+        return "1", j + 1
+
     def used_as_number(self, s):
-        """Does the line use the letter s as a number? m = 4, m का मान, m निकालो, m + 5, 3m + 5, 3m = 15.
+        """Does the line use the letter s as a number? m = 4, m का मान, m निकालो, m + 5, 3m + 5, 3m = 15, 3m² + 2m.
         A number that is part of a working says nothing: F = 10 × 3 = 30N."""
         times = lambda j: bool(self.at(j)) and self.t[j].k == "lat" and self.is_times(j)
         first = lambda j: self.bare_number(j) and not self.op(j - 1, "+-−×÷*/^_=") and not times(j - 1)
@@ -386,6 +395,13 @@ class _Step:
                     return True                                         # 3m + 5m
                 if self.op(k + 1, "+-−=") and self.bare_number(k + 2) or self.op(k - 2, "+-−=") and first(k - 3):
                     return True
+                power, after = self.raised(k)
+                if self.op(after, "+-−"):
+                    x, y = self.at(after + 1), self.at(after + 2)
+                    if self.bare_number(after + 1):
+                        return True                                     # 3m² + 5
+                    if x and x.k == "num" and y and y.s == s and not y.sp and self.raised(after + 2)[0] != power:
+                        return True                                     # 3m² + 2m
                 continue
             if self.op(k + 1, "=") and last(k + 2) or self.op(k - 1, "=") and first(k - 2):
                 return True
@@ -398,24 +414,34 @@ class _Step:
                 return True                                             # but not "g का मान 9.8 m/s²"
         return False
 
-    def clues(self, s):
-        """(the line uses the letter s as a number, the line measures what the unit s measures)"""
+    def clues(self, j):
+        """(the line uses the letter at j as a number, the line measures what the unit at j measures)"""
+        s = self.t[j].s
         if s not in self.known:
             number = self.used_as_number(s) or bool(self.around) and _Step(self.around, "").used_as_number(s)
             self.known[s] = number, self.cue(L.MEASURE_CUES.get(s, "")) or (self.elec and s in "VA")
-        return self.known[s]
+        number, measure = self.known[s]
+        if s == "m" and not measure and self.at(j - 1) and self.t[j - 1].k == "num":
+            measure = self.cue(L.POWER_CUES.get(self.raised(j)[0], ""))
+        return number, measure
 
-    def not_a_unit(self, s):
-        """The caller says s is a letter here. The line's own measuring word is stronger, unless the line also uses s as a number."""
-        return s in self.never_units and self.clues(s) != (False, True)
+    def not_a_unit(self, j):
+        """The caller says it is a letter here. The line's own measuring word is stronger, unless the line also uses it as a number."""
+        return self.t[j].s in self.never_units and self.clues(j) != (False, True)
+
+    def quantity(self, j):
+        """h = 5m: the letter that is given the number at j - 1 usually stands for what this unit measures."""
+        q, nx = self.at(j - 3), self.at(j + 1)
+        return self.op(j - 2, "=") and bool(q) and q.k == "lat" and q.s in tuple(L.QUANTITIES.get(self.t[j].s, "")) \
+            and not (nx and (nx.s in MATHOPS or nx.k in ("num", "lat") and not nx.sp))
 
     def doubt(self, j):
         """Why the reading of the letter stuck to the number before j is a guess: "both", "neither", or None when it is not one."""
         t = self.at(j)
         if not t or t.k != "lat" or t.sp or t.s not in L.LONE_UNITS or self.label(j) or (self.op(j + 1, "/") and self.unit_atom(j + 2)):
             return None
-        number, measure = self.clues(t.s)
-        if number and measure:
+        number, measure = self.clues(j)
+        if number and (measure or self.quantity(j)):
             return "both"
         if number or measure or t.s in self.never_units or self.unit_line(j) or not self.unit(j, False):
             return None
@@ -556,7 +582,7 @@ class _Step:
             if nx and nx.k == "lat" and nx.s in ("C", "F", "c") and (not nx.sp or nx.s != "c"):
                 return "डिग्री " + ("फ़ारेनहाइट" if nx.s == "F" else "सेल्सियस"), None, j + 2
             return "डिग्री", None, j + 1
-        if t.k == "lat" and self.not_a_unit(t.s):
+        if t.k == "lat" and self.not_a_unit(j):
             return None
         if t.k == "lat" and t.s in L.UNITS:
             one, many, _ = L.UNITS[t.s]
@@ -597,9 +623,9 @@ class _Step:
             return None
         stuck = t.k == "lat" and t.s in L.LONE_UNITS and self.at(j - 1) and self.t[j - 1].k == "num" and not t.sp
         if stuck and not (self.op(j + 1, "/") and self.unit_atom(j + 2)):
-            if self.clues(t.s) == (True, False):
+            if self.clues(j) == (True, False):
                 return None                    # m = 4, 3m
-            if self.clues(t.s) == (False, True):
+            if self.clues(j) == (False, True):
                 like = "unit"                  # रस्सी 5m = 500 cm
         if like != "unit" and got[2] == j + 1 and t.k == "lat" and len(t.s) == 1 and (t.s in L.LONE_UNITS or t.s in "vaw") and not (self.elec and t.s in "VAvaw"):
             nx = self.at(j + 1)
