@@ -93,6 +93,8 @@ FORMULA_WORDS = {"mgh", "nRT", "qvB", "lbh"}
 FORMULA_CUES = {"ma": "बल force", "mg": "भार वज़न वजन बल weight force", "mv": "संवेग momentum", "IR": "विभव विभवांतर वोल्टेज voltage ओम",
                 "VI": "शक्ति power", "PV": "गैस दाब आयतन gas", "bh": "क्षेत्रफल area", "lb": "क्षेत्रफल area", "vt": "दूरी distance",
                 "ut": "दूरी विस्थापन distance"}
+# words that change the word before them: एक रुपया, but एक रुपये का.
+POSTPOSITIONS = frozenset("का की के को में से पर तक ने बाद वाला वाले वाली".split())
 # a letter after a number is a label, not a unit, behind these: "कक्षा 4 A"
 LABEL_CUES = set("""कक्षा क्लास सेक्शन प्रश्न सवाल विकल्प चित्र अध्याय अभ्यास नंबर नम्बर वार्ड ब्लॉक ब्लाक सेक्टर कमरा कमरे सीट फ्लैट फ़्लैट
 प्लेटफ़ॉर्म प्लेटफॉर्म गेट सेट टेबल तालिका class section question option figure fig no number block sector room seat flat gate bus set

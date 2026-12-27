@@ -233,8 +233,9 @@ TYPED_GREEK = {"pi": "π", "theta": "θ", "alpha": "α", "beta": "β"}
 
 
 class _Step:
-    def __init__(self, text, style, around=""):
+    def __init__(self, text, style, around="", letters=""):
         self.col = 1 if style == "shuddh" else 0
+        self.never_units = frozenset(letters)
         self.t = tokens(canon(text))
         self.n = len(self.t)
         self.out = []          # (text, space before?, made by a rule?)
@@ -476,6 +477,10 @@ class _Step:
             return i + 2
         return self.after_number(i + 1, t.s in ("1", "1.0"))
 
+    def before_postposition(self, j):
+        t = self.at(j)
+        return bool(t) and t.k == "dev" and t.s in L.POSTPOSITIONS
+
     def unit_atom(self, j):
         """(said, said for many, next index) for the unit that starts at token j, or None."""
         t = self.at(j)
@@ -493,6 +498,8 @@ class _Step:
             if nx and nx.k == "lat" and nx.s in ("C", "F", "c") and (not nx.sp or nx.s != "c"):
                 return "डिग्री " + ("फ़ारेनहाइट" if nx.s == "F" else "सेल्सियस"), None, j + 2
             return "डिग्री", None, j + 1
+        if t.k == "lat" and t.s in self.never_units:
+            return None
         if t.k == "lat" and t.s in L.UNITS:
             one, many, _ = L.UNITS[t.s]
             return one, many, j + 1
@@ -539,7 +546,7 @@ class _Step:
                     and not (t.sp and t.s in "NJWVA" and self.unit_line(j)):
                 return None
         name, many, j = got
-        if many and not one:
+        if many and (not one or self.before_postposition(j)):      # एक घंटा, but एक घंटे में
             name = many
         name, j = self.unit_power(j, name)
         words = [name]
@@ -574,7 +581,8 @@ class _Step:
             return None
         s = t.s.replace(",", "")
         whole, _, frac = s.partition(".")
-        said = N.cardinal(int(whole or 0)) + " " + (one if whole == "1" and not frac.strip("0") else word)
+        single = whole == "1" and not frac.strip("0") and not self.before_postposition(j + 1)      # एक रुपया, but एक रुपये का
+        said = N.cardinal(int(whole or 0)) + " " + (one if single else word)
         if frac.strip("0"):
             said += " " + N.cardinal(int((frac + "0")[:2])) + " " + small
         self.say(said)
@@ -976,17 +984,19 @@ def has_op_outside(inner):
     return False
 
 
-def normalize(text: str, style: str = "classroom", around: str = "") -> str:
+def normalize(text: str, style: str = "classroom", around: str = "", letters: str = "") -> str:
     """Notation in text -> speakable Hindi. Line breaks are kept. around: the sentence, when text is only a piece cut out of it;
-    its words help to tell a unit from a letter (प्रतिरोध Ω, कपड़ा 3m + 5m = 8m)."""
-    return "\n".join(_Step(line, style, around).run() if line.strip() else line for line in text.split("\n"))
+    its words help to tell a unit from a letter (प्रतिरोध Ω, कपड़ा 3m + 5m = 8m).
+    letters: the ones that are never units in this text, as in an algebra lesson where 3m is three times m: letters="m".
+    Without it a lone 3m is metres. Capitals count: "m" says nothing about M."""
+    return "\n".join(_Step(line, style, around, letters).run() if line.strip() else line for line in text.split("\n"))
 
 
-def pieces(text: str, style: str = "classroom"):
+def pieces(text: str, style: str = "classroom", letters: str = ""):
     """What the step did, piece by piece: [(text, made_by_a_rule), ...]. Neighbouring pieces of one kind are joined."""
     out = []
     for line in text.split("\n"):
-        step = _Step(line, style)
+        step = _Step(line, style, letters=letters)
         step.run()
         for piece, _, made in step.out:
             if piece in ",":
