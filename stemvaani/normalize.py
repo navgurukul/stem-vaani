@@ -236,6 +236,7 @@ class _Step:
     def __init__(self, text, style, around="", letters=""):
         self.col = 1 if style == "shuddh" else 0
         self.never_units = frozenset(letters)
+        self.around, self.known, self.doubts = around, {}, []
         self.t = tokens(canon(text))
         self.n = len(self.t)
         self.out = []          # (text, space before?, made by a rule?)
@@ -362,6 +363,89 @@ class _Step:
         if joins(lo - 1) and lo > 1 or joins(hi + 2):               # the sum goes on with something else: algebra
             return "var"
         return "unit" if self.cue(L.MEASURE_CUES.get(t.s, "")) else "var"
+
+    def bare_number(self, k):
+        """The number at k counts nothing: no unit, percent or thing behind it. The 4 of m = 4, not of m = 4 kg."""
+        t, nx = self.at(k), self.at(k + 1)
+        return bool(t) and t.k == "num" and not (nx and (nx.s in L.UNITS or nx.s in L.HINDI_UNITS or nx.s in ("%", "°", "Ω", "μ")))
+
+    def raised(self, j):
+        """(the power on the letter at j, the index after it): "2" for m², m^2 and m2, "1" for a bare m."""
+        nx, two = self.at(j + 1), self.at(j + 2)
+        if self.op(j + 1, "^") and two:
+            return two.s, j + 3
+        if nx and nx.k == "num" and not nx.sp and nx.s in ("2", "3") and not (two and not two.sp and two.k in ("num", "lat")):
+            return nx.s, j + 2
+        return "1", j + 1
+
+    def used_as_number(self, s):
+        """Does the line use the letter s as a number? m = 4, m का मान, m निकालो, m + 5, 3m + 5, 3m = 15, 3m² + 2m.
+        A number that is part of a working says nothing: F = 10 × 3 = 30N."""
+        times = lambda j: bool(self.at(j)) and self.t[j].k == "lat" and self.is_times(j)
+        first = lambda j: self.bare_number(j) and not self.op(j - 1, "+-−×÷*/^_=") and not times(j - 1)
+        last = lambda j: self.bare_number(j) and not self.op(j + 1, "+-−×÷*/^_") and not times(j + 1)
+        for k, t in enumerate(self.t):
+            if t.k != "lat" or t.s != s:
+                continue
+            a, b, c = self.at(k - 1), self.at(k + 1), self.at(k + 2)
+            if a and a.k == "num":
+                if t.sp:
+                    continue                                            # 3 m
+                if self.like_terms(k) == "var":
+                    return True                                         # 3m + 5m
+                if self.op(k + 1, "+-−=") and self.bare_number(k + 2) or self.op(k - 2, "+-−=") and first(k - 3):
+                    return True
+                power, after = self.raised(k)
+                if self.op(after, "+-−"):
+                    x, y = self.at(after + 1), self.at(after + 2)
+                    if self.bare_number(after + 1):
+                        return True                                     # 3m² + 5
+                    if x and x.k == "num" and y and y.s == s and not y.sp and self.raised(after + 2)[0] != power:
+                        return True                                     # 3m² + 2m
+                continue
+            if self.op(k + 1, "=") and last(k + 2) or self.op(k - 1, "=") and first(k - 2):
+                return True
+            if self.op(k + 1, "+-−") and self.bare_number(k + 2) or self.op(k - 1, "+-−") and first(k - 2):
+                return True
+            if b and b.s in L.FIND_CUES:
+                return True
+            if b and b.s in ("का", "की", "के") and c and c.s in ("मान", "value") \
+                    and not (self.at(k + 3) and self.t[k + 3].k == "num" and not self.bare_number(k + 3)):
+                return True                                             # but not "g का मान 9.8 m/s²"
+        return False
+
+    def clues(self, j):
+        """(the line uses the letter at j as a number, the line measures what the unit at j measures)"""
+        s = self.t[j].s
+        if s not in self.known:
+            number = self.used_as_number(s) or bool(self.around) and _Step(self.around, "").used_as_number(s)
+            self.known[s] = number, self.cue(L.MEASURE_CUES.get(s, "")) or (self.elec and s in "VA")
+        number, measure = self.known[s]
+        if s == "m" and not measure and self.at(j - 1) and self.t[j - 1].k == "num":
+            measure = self.cue(L.POWER_CUES.get(self.raised(j)[0], ""))
+        return number, measure
+
+    def not_a_unit(self, j):
+        """The caller says it is a letter here. The line's own measuring word is stronger, unless the line also uses it as a number."""
+        return self.t[j].s in self.never_units and self.clues(j) != (False, True)
+
+    def quantity(self, j):
+        """h = 5m: the letter that is given the number at j - 1 usually stands for what this unit measures."""
+        q, nx = self.at(j - 3), self.at(j + 1)
+        return self.op(j - 2, "=") and bool(q) and q.k == "lat" and q.s in tuple(L.QUANTITIES.get(self.t[j].s, "")) \
+            and not (nx and (nx.s in MATHOPS or nx.k in ("num", "lat") and not nx.sp))
+
+    def doubt(self, j):
+        """Why the reading of the letter stuck to the number before j is a guess: "both", "neither", or None when it is not one."""
+        t = self.at(j)
+        if not t or t.k != "lat" or t.sp or t.s not in L.LONE_UNITS or self.label(j) or (self.op(j + 1, "/") and self.unit_atom(j + 2)):
+            return None
+        number, measure = self.clues(j)
+        if number and (measure or self.quantity(j)):
+            return "both"
+        if number or measure or t.s in self.never_units or self.unit_line(j) or not self.unit(j, False):
+            return None
+        return "neither"
 
     # -- numbers
     def int_at(self, i):
@@ -498,7 +582,7 @@ class _Step:
             if nx and nx.k == "lat" and nx.s in ("C", "F", "c") and (not nx.sp or nx.s != "c"):
                 return "डिग्री " + ("फ़ारेनहाइट" if nx.s == "F" else "सेल्सियस"), None, j + 2
             return "डिग्री", None, j + 1
-        if t.k == "lat" and t.s in self.never_units:
+        if t.k == "lat" and self.not_a_unit(j):
             return None
         if t.k == "lat" and t.s in L.UNITS:
             one, many, _ = L.UNITS[t.s]
@@ -514,7 +598,7 @@ class _Step:
             if k != j and x.k == "lat" and len(x.s) > 1 and x.s in L.UNITS and self.at(k - 1) and self.t[k - 1].k == "num":
                 return True
             if k != j and x.k == "lat" and x.s in "NJWVA" and len(x.s) == 1 and x.sp and self.at(k - 1) and self.t[k - 1].k == "num" \
-                    and (self.at(k + 1) is None or self.t[k + 1].k != "lat"):
+                    and (self.at(k + 1) is None or self.t[k + 1].k != "lat") and not self.label(k):
                 return True
         return False
 
@@ -537,6 +621,12 @@ class _Step:
         like = self.like_terms(j)
         if like == "var":
             return None
+        stuck = t.k == "lat" and t.s in L.LONE_UNITS and self.at(j - 1) and self.t[j - 1].k == "num" and not t.sp
+        if stuck and not (self.op(j + 1, "/") and self.unit_atom(j + 2)):
+            if self.clues(j) == (True, False):
+                return None                    # m = 4, 3m
+            if self.clues(j) == (False, True):
+                like = "unit"                  # रस्सी 5m = 500 cm
         if like != "unit" and got[2] == j + 1 and t.k == "lat" and len(t.s) == 1 and (t.s in L.LONE_UNITS or t.s in "vaw") and not (self.elec and t.s in "VAvaw"):
             nx = self.at(j + 1)
             slash_unit = self.op(j + 1, "/") and self.unit_atom(j + 2)
@@ -567,6 +657,9 @@ class _Step:
             self.say(self.w("percent"))
             return j + 1
         got = self.unit(j, one)
+        why = self.doubt(j)
+        if why:
+            self.doubts.append((self.t[j - 1].s + self.t[j].s, why))
         if got:
             self.say(got[0])
             return got[1]
@@ -987,9 +1080,20 @@ def has_op_outside(inner):
 def normalize(text: str, style: str = "classroom", around: str = "", letters: str = "") -> str:
     """Notation in text -> speakable Hindi. Line breaks are kept. around: the sentence, when text is only a piece cut out of it;
     its words help to tell a unit from a letter (प्रतिरोध Ω, कपड़ा 3m + 5m = 8m).
-    letters: the ones that are never units in this text, as in an algebra lesson where 3m is three times m: letters="m".
-    Without it a lone 3m is metres. Capitals count: "m" says nothing about M."""
+    letters: what a lone 3m is when nothing in the line says so: letters="m" reads three times m, without it 3m is metres. Pass it
+    line by line. A line that measures something (रस्सी) keeps its unit all the same. Capitals count: "m" says nothing about M."""
     return "\n".join(_Step(line, style, around, letters).run() if line.strip() else line for line in text.split("\n"))
+
+
+def doubtful(text: str, around: str = "", letters: str = ""):
+    """The letters whose reading is a guess, for a person to decide before the line is recorded: [(as written, why), ...].
+    "both": the line uses m as a number and also measures something. "neither": it does neither, and the caller did not say."""
+    out = []
+    for line in text.split("\n"):
+        step = _Step(line, "classroom", around, letters)
+        step.run()
+        out += step.doubts
+    return out
 
 
 def pieces(text: str, style: str = "classroom", letters: str = ""):

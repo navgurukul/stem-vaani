@@ -107,6 +107,17 @@ MEASURE_CUES = {"m": "लंबाई लम्बाई लंबी लम्�
                 "g": "द्रव्यमान वज़न वजन भार भारी mass weight", "l": "पानी दूध तेल धारिता आयतन water milk volume",
                 "s": "समय सेकंड अवधि time", "h": "समय घंटे घंटा अवधि time"}
 MEASURE_CUES["L"] = MEASURE_CUES["l"]
+MEASURE_CUES.update({
+    "A": "धारा करंट current ammeter अमीटर", "V": "वोल्टेज विभव विभवांतर बैटरी सेल voltage battery", "N": "बल force",
+    "W": "शक्ति बल्ब हीटर power bulb", "J": "ऊर्जा कार्य energy work", "K": "तापमान ताप temperature", "C": "आवेश charge",
+    "M": "विलयन सांद्रता molarity solution"})
+# what a number of m² or m³ measures: क्षेत्रफल 12m²
+POWER_CUES = {"2": "क्षेत्रफल खेत ज़मीन जमीन प्लॉट फ़र्श फर्श area", "3": "आयतन धारिता टंकी volume"}
+# the letters that usually stand for what a unit measures: h = 5m, t = 5s, V = 12V
+QUANTITIES = {"m": "hdlsrbaHDLSRB", "g": "m", "s": "tT", "h": "tT", "l": "vV", "L": "vV", "A": "Ii", "V": "VE", "N": "FWNTRf",
+              "W": "P", "J": "EWQKUH", "K": "T", "C": "Qq", "M": "CM"}
+# "m निकालो", "m का मान": the letter is a number to be found
+FIND_CUES = set("निकालो निकालें निकालिए निकालना निकालते ज्ञात बताओ बताइए पता find solve".split())
 
 FUNCTIONS = {"sin": "साइन", "cos": "कॉस", "tan": "टैन", "cot": "कॉट", "sec": "सेक", "cosec": "कोसेक", "csc": "कोसेक",
              "log": "लॉग", "ln": "एल एन", "lim": "लिमिट"}
